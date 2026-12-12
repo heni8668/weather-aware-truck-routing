@@ -2,33 +2,38 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { listTrips } from "../api/client";
 import { formatDateTimeLong } from "../lib/format";
-
-const short = (label: string) => label.split(",")[0];
+import { shortPlace } from "../lib/routesTable";
 
 export default function RecentTrips({ currentId }: { currentId?: string }) {
   const { data } = useQuery({ queryKey: ["trips"], queryFn: listTrips });
-  const trips = (data ?? []).filter((t) => t.id !== currentId).slice(0, 5);
+  const trips = (data ?? []).slice(0, 8);
   if (!trips.length) return null;
 
   return (
-    <section aria-label="Recent trips">
-      <h2 className="mb-2 text-xs font-medium tracking-wide text-slate-500 uppercase">Recent trips</h2>
-      <ul className="space-y-1">
-        {trips.map((t) => (
-          <li key={t.id}>
-            <Link
-              to={`/trips/${t.id}`}
-              className="block rounded-lg px-2.5 py-2 text-sm transition hover:bg-white hover:shadow-sm"
-            >
-              <div className="font-medium text-slate-800">
-                {short(t.origin.label)} → {short(t.destination.label)}
-              </div>
-              <div className="text-xs text-slate-500">
-                {formatDateTimeLong(t.departure_time)} · {t.load_weight_lb.toLocaleString()} lb
-              </div>
-            </Link>
-          </li>
-        ))}
+    <section aria-label="Recent trips" className="p-4">
+      <h2 className="label mb-2">Recent trips</h2>
+      <ul className="-mx-2">
+        {trips.map((t) => {
+          const active = t.id === currentId;
+          return (
+            <li key={t.id}>
+              <Link
+                to={`/trips/${t.id}`}
+                aria-current={active ? "page" : undefined}
+                className={`block rounded-md border-l-2 px-2 py-1.5 transition ${
+                  active ? "border-accent bg-slate-100" : "border-transparent hover:bg-slate-50"
+                }`}
+              >
+                <div className="truncate font-medium text-slate-800">
+                  {shortPlace(t.origin.label)} → {shortPlace(t.destination.label)}
+                </div>
+                <div className="num truncate text-xs text-slate-500">
+                  {formatDateTimeLong(t.departure_time)} · {t.load_weight_lb.toLocaleString()} lb
+                </div>
+              </Link>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

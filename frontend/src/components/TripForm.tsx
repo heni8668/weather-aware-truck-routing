@@ -61,7 +61,7 @@ interface Props {
   initial?: TripRequest;
 }
 
-const Dot = ({ className }: { className: string }) => <span className={`block h-2.5 w-2.5 rounded-full ${className}`} />;
+const Dot = ({ className }: { className: string }) => <span className={`block h-2 w-2 rounded-full ${className}`} />;
 
 export default function TripForm({ onSubmit, loading, initial }: Props) {
   const [origin, setOrigin] = useState<Place | null>(initial?.origin ?? null);
@@ -105,25 +105,25 @@ export default function TripForm({ onSubmit, loading, initial }: Props) {
     <form onSubmit={submit} className="space-y-3" noValidate>
       <div className="relative space-y-3">
         <PlaceInput
-          label="From"
+          label="Origin"
           placeholder="City, address or terminal"
           value={origin}
           onChange={(p) => {
             setOrigin(p);
             clear("origin");
           }}
-          icon={<Dot className="bg-emerald-500 ring-2 ring-emerald-100" />}
+          icon={<Dot className="border-2 border-emerald-600 bg-white" />}
         />
         {show("origin") && <p className="-mt-2 text-xs text-red-600">{errors.origin}</p>}
         <PlaceInput
-          label="To"
-          placeholder="Destination"
+          label="Destination"
+          placeholder="City, address or terminal"
           value={destination}
           onChange={(p) => {
             setDestination(p);
             clear("destination");
           }}
-          icon={<Dot className="bg-slate-900 ring-2 ring-slate-200" />}
+          icon={<Dot className="bg-slate-900" />}
         />
         {show("destination") && <p className="-mt-2 text-xs text-red-600">{errors.destination}</p>}
         <button
@@ -134,17 +134,17 @@ export default function TripForm({ onSubmit, loading, initial }: Props) {
             setOrigin(destination);
             setDestination(origin);
           }}
-          className="absolute top-[52px] right-2 z-10 rounded-full border border-slate-200 bg-white p-1 text-slate-500 shadow-sm hover:text-brand"
+          className="absolute top-[26px] right-1 z-10 flex h-6 w-6 items-center justify-center rounded text-slate-400 hover:bg-slate-100 hover:text-slate-700"
         >
-          <svg viewBox="0 0 20 20" className="h-4 w-4" fill="currentColor" aria-hidden>
-            <path d="M6 3l-3 3h2v8h2V6h2L6 3zm8 14l3-3h-2V6h-2v8h-2l3 3z" />
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden>
+            <path d="M5 2v11M2.5 10.5 5 13l2.5-2.5M11 14V3M8.5 5.5 11 3l2.5 2.5" />
           </svg>
         </button>
       </div>
 
-      <div className="grid grid-cols-5 gap-3">
-        <div className="col-span-3">
-          <label htmlFor="departure" className="mb-1 block text-xs font-medium tracking-wide text-slate-500 uppercase">
+      <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-2">
+        <div>
+          <label htmlFor="departure" className="mb-1 block text-xs font-medium text-slate-700">
             Departure
           </label>
           <input
@@ -157,11 +157,11 @@ export default function TripForm({ onSubmit, loading, initial }: Props) {
               setDeparture(e.target.value);
               clear("departure");
             }}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            className="control num px-2"
           />
         </div>
-        <div className="col-span-2">
-          <label htmlFor="load" className="mb-1 block text-xs font-medium tracking-wide text-slate-500 uppercase">
+        <div>
+          <label htmlFor="load" className="mb-1 block text-xs font-medium text-slate-700">
             Load (lb)
           </label>
           <input
@@ -176,7 +176,7 @@ export default function TripForm({ onSubmit, loading, initial }: Props) {
               setLoad(e.target.value);
               clear("load");
             }}
-            className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
+            className="control num text-right"
           />
         </div>
       </div>
@@ -186,29 +186,33 @@ export default function TripForm({ onSubmit, loading, initial }: Props) {
       <button
         type="submit"
         disabled={loading}
-        className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-dark disabled:cursor-wait disabled:opacity-70"
+        className="flex h-8 w-full items-center justify-center gap-2 rounded-md bg-accent px-3 text-[13px] font-medium text-white transition hover:bg-accent-dark focus-visible:ring-2 focus-visible:ring-accent/30 focus-visible:outline-none disabled:cursor-wait disabled:opacity-70"
       >
-        {loading && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
-        {loading ? "Planning…" : "Find the safest route"}
+        {loading && <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
+        {loading ? "Planning…" : "Plan trip"}
       </button>
 
-      <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs text-slate-500">
-        <span>Try:</span>
-        {EXAMPLES.map((ex) => (
-          <button
-            key={ex.name}
-            type="button"
-            onClick={() => {
-              setOrigin(ex.origin);
-              setDestination(ex.destination);
-              setErrors({});
-            }}
-            className="rounded-full border border-slate-200 bg-white px-2 py-0.5 hover:border-brand hover:text-brand"
-          >
+      <select
+        aria-label="Sample trips"
+        value=""
+        onChange={(e) => {
+          const ex = EXAMPLES[Number(e.target.value)];
+          if (!ex) return;
+          setOrigin(ex.origin);
+          setDestination(ex.destination);
+          setErrors({});
+        }}
+        className="control cursor-pointer text-slate-600"
+      >
+        <option value="" disabled>
+          Load a sample trip…
+        </option>
+        {EXAMPLES.map((ex, i) => (
+          <option key={ex.name} value={i}>
             {ex.name}
-          </button>
+          </option>
         ))}
-      </div>
+      </select>
     </form>
   );
 }

@@ -115,11 +115,11 @@ export default function PlaceInput({ label, placeholder, value, onChange, icon }
 
   return (
     <div className="relative">
-      <label htmlFor={inputId} className="mb-1 block text-xs font-medium tracking-wide text-slate-500 uppercase">
+      <label htmlFor={inputId} className="mb-1 block text-xs font-medium text-slate-700">
         {label}
       </label>
       <div className="relative">
-        <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2">{icon}</span>
+        <span className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2">{icon}</span>
         <input
           id={inputId}
           type="text"
@@ -141,14 +141,14 @@ export default function PlaceInput({ label, placeholder, value, onChange, icon }
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}
           onKeyDown={onKeyDown}
-          className="w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-3 pl-9 text-sm shadow-sm transition outline-none placeholder:text-slate-400 focus:border-brand focus:ring-2 focus:ring-brand/20"
+          className="control truncate pr-8 pl-7"
         />
       </div>
       {showList && (
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+          className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg"
         >
           {visible.map((s, i) => (
             <li
@@ -160,10 +160,10 @@ export default function PlaceInput({ label, placeholder, value, onChange, icon }
                 choose(s);
               }}
               onMouseEnter={() => setActive(i)}
-              className={`cursor-pointer px-3 py-2 text-sm ${i === active ? "bg-orange-50" : ""}`}
+              className={`cursor-pointer px-2.5 py-1.5 ${i === active ? "bg-slate-100" : ""}`}
             >
-              <div className="font-medium text-slate-800">{s.main}</div>
-              {s.secondary && <div className="text-xs text-slate-500">{s.secondary}</div>}
+              <div className="truncate font-medium text-slate-800">{s.main}</div>
+              {s.secondary && <div className="truncate text-xs text-slate-500">{s.secondary}</div>}
             </li>
           ))}
         </ul>
