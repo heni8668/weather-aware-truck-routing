@@ -8,20 +8,20 @@ because a simplified polyline is slightly shorter than the road.
 from bisect import bisect_left
 from datetime import datetime, timedelta, timezone
 from itertools import accumulate
+from math import ceil
 
 from .geo import KM_PER_MILE, LatLng, checkpoint_miles, cumulative_miles, point_at_mile, stretch_miles
 from .heatmap import FORECAST_HOURS
 from .google_routes import Route, RoutesClient, get_three_routes
 from .recommend import recommend, summarize
 from .risk import assess
-from .weather import WeatherClient, conditions_at
+from .weather import WeatherClient, conditions_at, floor_hour
 
 INTERVALS = (10, 25, 50)
 METERS_PER_MILE = KM_PER_MILE * 1000
-# Weather window padding past the slowest route's arrival.
-WINDOW_PADDING = timedelta(hours=1)
-# Same window as the heatmap (unless the trip is longer) so both share cache entries.
-MIN_WINDOW = timedelta(hours=FORECAST_HOURS)
+# Weather window: from the departure hour to at least the heatmap's +48 h (or
+# one hour past the slowest arrival), so checkpoints and heatmap share cache.
+WINDOW_PADDING_S = 3600
 
 
 def route_miles(route: Route) -> float:
@@ -81,8 +81,9 @@ def plan_trip(
     keys = [(route_id, m) for route_id, by_mile in samples.items() for m in by_mile]
     points = [samples[route_id][m][0] for route_id, m in keys]
     longest = max(r.duration_s for r in routes)
-    window = max(MIN_WINDOW, timedelta(seconds=longest) + WINDOW_PADDING)
-    series = weather_client.hourly(points, departure, departure + window)
+    start = floor_hour(departure)
+    hours = max(FORECAST_HOURS, ceil((longest + WINDOW_PADDING_S) / 3600) + 1)
+    series = weather_client.hourly(points, start, start + timedelta(hours=hours))
 
     # 3. Risk at every sampled checkpoint.
     checkpoint_data: dict[tuple[str, float], dict] = {}

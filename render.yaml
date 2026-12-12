@@ -12,7 +12,9 @@ services:
     plan: free
     rootDir: backend
     buildCommand: ./build.sh
-    startCommand: gunicorn config.wsgi --workers 2 --threads 4 --timeout 60
+    # One process so the in-memory weather cache is shared by planning and heatmap
+    # requests; threads cover the I/O-bound concurrency.
+    startCommand: gunicorn config.wsgi --workers 1 --threads 8 --timeout 60
     healthCheckPath: /api/health/
     envVars:
       - key: PYTHON_VERSION

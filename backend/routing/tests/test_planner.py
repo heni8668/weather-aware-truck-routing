@@ -133,3 +133,16 @@ def test_weather_window_matches_the_heatmap_window_so_cache_is_shared():
     _, start, end = weather.windows[0]
     assert start == DEPARTURE
     assert end == DEPARTURE + timedelta(hours=48)
+
+
+def test_weather_window_is_hour_aligned_for_off_hour_departures():
+    weather = SpyWeatherClient()
+
+    plan_trip(
+        (35.0, -100.0), (35.9, -100.0), DEPARTURE + timedelta(minutes=30), 30_000,
+        routes_client(north_route(-100.0, 60, 3600)), weather,
+    )
+
+    _, start, end = weather.windows[0]
+    assert start == DEPARTURE
+    assert end == DEPARTURE + timedelta(hours=48)

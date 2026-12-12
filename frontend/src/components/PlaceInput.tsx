@@ -1,5 +1,6 @@
 import { useMapsLibrary } from "@vis.gl/react-google-maps";
 import { useEffect, useId, useRef, useState } from "react";
+import { syncedText } from "../lib/placeSync";
 import type { Place } from "../types";
 
 interface Suggestion {
@@ -32,11 +33,14 @@ export default function PlaceInput({ label, placeholder, value, onChange, icon }
   const sessionToken = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const requestId = useRef(0);
 
-  // Keep the text in sync when the value is set from outside (examples, swap).
+  // Keep the text in sync when the value is set from outside (examples, swap),
+  // but not when this input cleared it because the user started editing.
   const [syncedValue, setSyncedValue] = useState(value);
+  const [selfCleared, setSelfCleared] = useState(false);
   if (value !== syncedValue) {
     setSyncedValue(value);
-    setText(value?.label ?? "");
+    setText(syncedText(value, selfCleared, text));
+    setSelfCleared(false);
   }
 
   const searching = Boolean(places) && open && text.trim().length >= 2 && text !== value?.label;
@@ -129,7 +133,10 @@ export default function PlaceInput({ label, placeholder, value, onChange, icon }
           onChange={(e) => {
             setText(e.target.value);
             setOpen(true);
-            if (value) onChange(null);
+            if (value) {
+              setSelfCleared(true);
+              onChange(null);
+            }
           }}
           onFocus={() => setOpen(true)}
           onBlur={() => setTimeout(() => setOpen(false), 150)}

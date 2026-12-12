@@ -106,32 +106,46 @@ export default function MapView({
 
   const heatIndices = useMemo(() => (heatmap ? heatmap.points.map((_, i) => i) : []), [heatmap]);
 
-  const layers = useMemo(() => {
+  const otherPaths = useMemo(() => paths.filter((p) => p.id !== selectedRouteId), [paths, selectedRouteId]);
+  const endpoints = useMemo<{ position: LngLat; color: [number, number, number] }[]>(
+    () =>
+      paths.length
+        ? [
+            { position: paths[0].path[0], color: [16, 185, 129] },
+            { position: paths[0].path[paths[0].path.length - 1], color: [15, 23, 42] },
+          ]
+        : [],
+    [paths],
+  );
+
+  // The slider hour only feeds this layer: moving it re-weights the heatmap
+  // on the GPU and never rebuilds route geometry.
+  const heatmapLayer = useMemo(() => {
+    if (!heatmap || !showHeatmap) return null;
+    return new HeatmapLayer<number>({
+      id: "weather-heatmap",
+      data: heatIndices,
+      getPosition: (i) => [heatmap.points[i][1], heatmap.points[i][0]],
+      getWeight: (i) => heatmap.values[hour]?.[i] ?? 0,
+      aggregation: "MEAN",
+      colorDomain: [0, 4],
+      colorRange: HEATMAP_COLOR_RANGE,
+      radiusPixels: 55,
+      intensity: 1,
+      threshold: 0.02,
+      opacity: 0.75,
+      updateTriggers: { getWeight: hour },
+    });
+  }, [heatmap, heatIndices, hour, showHeatmap]);
+
+  const routeLayers = useMemo(() => {
     const list: Layer[] = [];
-    if (heatmap && showHeatmap) {
-      list.push(
-        new HeatmapLayer<number>({
-          id: "weather-heatmap",
-          data: heatIndices,
-          getPosition: (i) => [heatmap.points[i][1], heatmap.points[i][0]],
-          getWeight: (i) => heatmap.values[hour]?.[i] ?? 0,
-          aggregation: "MEAN",
-          colorDomain: [0, 4],
-          colorRange: HEATMAP_COLOR_RANGE,
-          radiusPixels: 55,
-          intensity: 1,
-          threshold: 0.02,
-          opacity: 0.75,
-          updateTriggers: { getWeight: hour },
-        }),
-      );
-    }
     if (!trip) return list;
 
     list.push(
       new PathLayer<RoutePath>({
         id: "routes-other",
-        data: paths.filter((p) => p.id !== selectedRouteId),
+        data: otherPaths,
         getPath: (d) => d.path,
         getColor: (d) => (d.id === hoveredRouteId ? GREY_HOVER : GREY),
         getWidth: (d) => (d.id === hoveredRouteId ? 7 : 5),
@@ -183,12 +197,7 @@ export default function MapView({
       }),
       new ScatterplotLayer<{ position: LngLat; color: [number, number, number] }>({
         id: "endpoints",
-        data: paths.length
-          ? [
-              { position: paths[0].path[0], color: [16, 185, 129] },
-              { position: paths[0].path[paths[0].path.length - 1], color: [15, 23, 42] },
-            ]
-          : [],
+        data: endpoints,
         getPosition: (d) => d.position,
         getFillColor: (d) => d.color,
         getLineColor: [255, 255, 255],
@@ -200,7 +209,12 @@ export default function MapView({
       }),
     );
     return list;
-  }, [trip, paths, selectedRouteId, hoveredRouteId, selectedSegments, checkpoints, heatmap, heatIndices, hour, showHeatmap, onSelectRoute, onHoverRoute]);
+  }, [trip, otherPaths, endpoints, hoveredRouteId, selectedSegments, checkpoints, onSelectRoute, onHoverRoute]);
+
+  const layers = useMemo(
+    () => (heatmapLayer ? [heatmapLayer, ...routeLayers] : routeLayers),
+    [heatmapLayer, routeLayers],
+  );
 
   if (!import.meta.env.VITE_GOOGLE_MAPS_API_KEY) {
     return (

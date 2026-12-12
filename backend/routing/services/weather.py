@@ -26,6 +26,10 @@ logger = logging.getLogger(__name__)
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 HOURLY_VARS = "temperature_2m,rain,showers,snowfall,wind_speed_10m,wind_gusts_10m,weather_code"
 GRID_DEG = 0.2
+# Locations per trip request stay under the free tier's ~600/min. Trips that
+# need more cells (e.g. coast to coast) get a coarser grid instead of a 429.
+MAX_LOCATIONS = 350
+GRID_STEPS_DEG = (0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0)
 CM_PER_INCH = 2.54
 MAX_PARALLEL_BATCHES = 4
 RETRY_DELAY_S = 1.5
@@ -43,16 +47,25 @@ class HourlySeries:
     weather_code: list[int]
 
 
-def _snap(point: LatLng) -> LatLng:
-    return (round(round(point[0] / GRID_DEG) * GRID_DEG, 2), round(round(point[1] / GRID_DEG) * GRID_DEG, 2))
+def _snap(point: LatLng, grid: float = GRID_DEG) -> LatLng:
+    return (round(round(point[0] / grid) * grid, 2), round(round(point[1] / grid) * grid, 2))
 
 
-def _floor_hour(dt: datetime) -> datetime:
+def _snap_within_budget(points: list[LatLng]) -> list[LatLng]:
+    """Snap to the finest grid whose distinct cells fit MAX_LOCATIONS."""
+    for grid in GRID_STEPS_DEG:
+        cells = [_snap(p, grid) for p in points]
+        if len(set(cells)) <= MAX_LOCATIONS:
+            return cells
+    return cells
+
+
+def floor_hour(dt: datetime) -> datetime:
     return dt.astimezone(timezone.utc).replace(minute=0, second=0, microsecond=0)
 
 
 def _ceil_hour(dt: datetime) -> datetime:
-    floored = _floor_hour(dt)
+    floored = floor_hour(dt)
     return floored if floored == dt.astimezone(timezone.utc) else floored + timedelta(hours=1)
 
 
@@ -89,10 +102,10 @@ class WeatherClient:
 
     def hourly(self, points: list[LatLng], start: datetime, end: datetime) -> list[HourlySeries]:
         """Hourly series for each point (same order), covering [start, end]."""
-        start_h, end_h = _floor_hour(start), _ceil_hour(end)
+        start_h, end_h = floor_hour(start), _ceil_hour(end)
         window = f"{_hour_param(start_h)}|{_hour_param(end_h)}"
 
-        cells = [_snap(p) for p in points]
+        cells = _snap_within_budget(points)
         by_cell: dict[LatLng, HourlySeries] = {}
         missing: list[LatLng] = []
         for cell in dict.fromkeys(cells):

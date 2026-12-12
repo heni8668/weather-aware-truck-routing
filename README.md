@@ -202,7 +202,7 @@ docs/superpowers/         design spec and implementation plan
   surrounding ~20 km forecast cell.
 - **ETAs ignore stops.** They don't include rest breaks or hours-of-service limits.
 - **Weather rate limits.** Open-Meteo's free tier counts each location as one call (about 600/min,
-  10,000/day). A long trip uses roughly 150–400 (checkpoints plus heatmap; cached repeats are free). A rate-limited request is retried once, then the user
+  10,000/day). Each request is capped at 350 locations (the forecast grid coarsens for very long trips, e.g. coast to coast) plus 150 for the heatmap; cached repeats are free. A rate-limited request is retried once, then the user
   sees a "busy, try again in a minute" message.
 - **Free hosting.** The free API instance sleeps when idle, so the first request after a while can
   take about 30–60 s.

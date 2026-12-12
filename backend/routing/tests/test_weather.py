@@ -154,3 +154,17 @@ def test_persistent_rate_limit_gives_a_friendly_message(monkeypatch):
 
     with pytest.raises(UpstreamError, match="busy"):
         client.hourly([(35.0, -100.0)], START, END)
+
+
+def test_too_many_distinct_cells_are_coarsened_to_the_location_budget():
+    from routing.services.weather import MAX_LOCATIONS
+
+    client, session = client_with(open_meteo_responder(), batch_size=100)
+    # 800 points on a 0.25° lattice → 800 distinct 0.2° cells, far over budget.
+    points = [(25.0 + (i // 40) * 0.25, -120.0 + (i % 40) * 0.25) for i in range(800)]
+
+    series = client.hourly(points, START, END)
+
+    requested = sum(call[2]["params"]["latitude"].count(",") + 1 for call in session.calls)
+    assert requested <= MAX_LOCATIONS
+    assert len(series) == 800
