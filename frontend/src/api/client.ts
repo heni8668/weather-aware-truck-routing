@@ -47,3 +47,5 @@ export const getTrip = (id: string) => request<Trip>(`/api/trips/${id}/`);
 export const listTrips = () => request<TripListItem[]>("/api/trips/");
 
 export const getHeatmap = (id: string) => request<Heatmap>(`/api/trips/${id}/heatmap/`);
+
+export const getHealth = () => request<{ status: string }>("/api/health/");

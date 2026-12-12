@@ -1,12 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { getTrip, planTrip } from "../api/client";
 import ForecastSlider from "../components/ForecastSlider";
 import MapView from "../components/MapView";
 import RecentTrips from "../components/RecentTrips";
 import ResultsPanel from "../components/ResultsPanel";
 import { EmptyState, ErrorState, PlanningProgress } from "../components/States";
+import TopBar from "../components/TopBar";
 import TripForm from "../components/TripForm";
 import { useHeatmap } from "../hooks/useHeatmap";
 import type { Interval, Trip, TripRequest } from "../types";
@@ -71,71 +72,43 @@ export default function PlannerPage() {
   const loadingTrip = Boolean(tripId) && tripQuery.isPending;
 
   return (
-    <div className="flex h-full flex-col md:flex-row">
-      <aside className="order-2 flex min-h-0 w-full flex-1 flex-col border-slate-200 bg-slate-50 md:order-1 md:w-[420px] md:flex-none md:border-r">
-        <header className="flex items-center gap-2.5 border-b border-slate-200 bg-white px-5 py-3.5">
-          <Link to="/" className="flex items-center gap-2.5" aria-label="New trip">
-            <img src="/favicon.svg" alt="" className="h-8 w-8" />
-            <div>
-              <h1 className="text-sm leading-tight font-bold text-slate-900">Weather-Aware Truck Routing</h1>
-              <p className="text-xs text-slate-500">Safest route by weather, load and drive time</p>
-            </div>
-          </Link>
-        </header>
+    <div className="flex h-full flex-col">
+      <TopBar />
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[320px_minmax(0,1fr)_440px] lg:overflow-hidden">
+        {/* Left: trip input and history */}
+        <aside className="panel-scroll order-1 border-slate-200 bg-white lg:overflow-y-auto lg:border-r">
+          <section className="border-b border-slate-200 p-4" aria-label="Trip">
+            <h2 className="label mb-3">Trip</h2>
+            {/* Remount per trip so the form starts from that trip. */}
+            <TripForm key={trip?.id ?? "new"} onSubmit={(req) => plan.mutate(req)} loading={planning} initial={initial} />
+          </section>
+          <RecentTrips currentId={trip?.id} />
+        </aside>
 
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-          {/* Remount per trip so the form starts from that trip. */}
-          <TripForm key={trip?.id ?? "new"} onSubmit={(req) => plan.mutate(req)} loading={planning} initial={initial} />
-
-          {plan.isError && (
-            <ErrorState
-              message={plan.error.message}
-              onRetry={plan.variables ? () => plan.mutate(plan.variables) : undefined}
-            />
-          )}
-
-          {planning || loadingTrip ? (
-            <PlanningProgress />
-          ) : tripQuery.isError ? (
-            <ErrorState message="This trip could not be found. It may have been removed." />
-          ) : trip ? (
-            <ResultsPanel
+        {/* Centre: map with the forecast timeline docked under it */}
+        <main className="order-2 flex h-[55vh] shrink-0 flex-col border-slate-200 lg:h-auto lg:min-h-0">
+          <div className="relative min-h-0 flex-1">
+            <MapView
               trip={trip}
               interval={interval}
-              onIntervalChange={setIntervalMiles}
               selectedRouteId={selectedRouteId}
+              hoveredRouteId={hoveredRouteId}
+              heatmap={heatmap.data}
+              hour={hour}
+              showHeatmap={showHeatmap}
               onSelectRoute={onSelectRoute}
               onHoverRoute={onHoverRoute}
             />
-          ) : (
-            !plan.isError && <EmptyState />
-          )}
-
-          <RecentTrips currentId={trip?.id} />
-        </div>
-      </aside>
-
-      <main className="relative order-1 h-[55vh] shrink-0 md:order-2 md:h-full md:flex-1">
-        <MapView
-          trip={trip}
-          interval={interval}
-          selectedRouteId={selectedRouteId}
-          hoveredRouteId={hoveredRouteId}
-          heatmap={heatmap.data}
-          hour={hour}
-          showHeatmap={showHeatmap}
-          onSelectRoute={onSelectRoute}
-          onHoverRoute={onHoverRoute}
-        />
-        {planning && (
-          <div className="pointer-events-none absolute inset-x-0 top-4 flex justify-center">
-            <span className="rounded-full bg-slate-900/85 px-3 py-1.5 text-xs font-medium text-white shadow">
-              Planning routes and checking weather…
-            </span>
+            {planning && (
+              <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
+                <span className="flex items-center gap-2 rounded-md bg-slate-900/90 px-3 py-1.5 text-xs font-medium text-white shadow">
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                  Planning routes and reading forecasts…
+                </span>
+              </div>
+            )}
           </div>
-        )}
-        {trip && !planning && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-3 sm:bottom-6">
+          {trip && !planning && (
             <ForecastSlider
               times={heatmap.data?.times}
               loading={heatmap.isPending}
@@ -147,9 +120,42 @@ export default function PlannerPage() {
               showHeatmap={showHeatmap}
               onToggleHeatmap={() => setShowHeatmap((s) => !s)}
             />
-          </div>
-        )}
-      </main>
+          )}
+        </main>
+
+        {/* Right: results */}
+        <aside
+          className="panel-scroll order-3 border-slate-200 bg-white lg:overflow-y-auto lg:border-l"
+          aria-label="Results"
+        >
+          {plan.isError && (
+            <div className="p-4 pb-0">
+              <ErrorState
+                message={plan.error.message}
+                onRetry={plan.variables ? () => plan.mutate(plan.variables) : undefined}
+              />
+            </div>
+          )}
+          {planning || loadingTrip ? (
+            <PlanningProgress />
+          ) : tripQuery.isError ? (
+            <div className="p-4">
+              <ErrorState message="This trip could not be found. It may have been removed." />
+            </div>
+          ) : trip ? (
+            <ResultsPanel
+              trip={trip}
+              interval={interval}
+              onIntervalChange={setIntervalMiles}
+              selectedRouteId={selectedRouteId}
+              onSelectRoute={onSelectRoute}
+              onHoverRoute={onHoverRoute}
+            />
+          ) : (
+            <EmptyState />
+          )}
+        </aside>
+      </div>
     </div>
   );
 }

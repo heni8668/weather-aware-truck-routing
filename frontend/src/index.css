@@ -2,8 +2,8 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --color-brand: #f97316;
-  --color-brand-dark: #ea580c;
+  --color-accent: #2563eb;
+  --color-accent-dark: #1d4ed8;
   --color-ink: #0f172a;
 }
 
@@ -14,18 +14,34 @@ body,
 }
 
 body {
-  @apply bg-slate-100 text-slate-800 antialiased;
+  @apply bg-slate-50 text-[13px] leading-5 text-slate-800 antialiased;
+  font-feature-settings: "cv11", "ss01";
 }
 
-/* Range input styling for the forecast slider */
+/* Section label: small caps-style heading used across panels. */
+.label {
+  @apply text-[11px] font-semibold tracking-[0.06em] text-slate-500 uppercase;
+}
+
+/* Every number lines up in columns. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Form controls share one height, border and focus treatment. */
+.control {
+  @apply h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-[13px] text-slate-900 transition outline-none placeholder:text-slate-400 hover:border-slate-400 focus:border-accent focus:ring-2 focus:ring-accent/15;
+}
+
+/* Range input styling for the forecast timeline */
 input[type="range"].slider {
-  @apply h-1.5 w-full cursor-pointer appearance-none rounded-full bg-slate-300;
+  @apply h-1 w-full cursor-pointer appearance-none rounded-full bg-slate-200;
 }
 input[type="range"].slider::-webkit-slider-thumb {
-  @apply h-4 w-4 appearance-none rounded-full border-2 border-white bg-brand shadow;
+  @apply h-3.5 w-3.5 appearance-none rounded-full border-2 border-white bg-accent shadow-[0_0_0_1px_rgba(15,23,42,0.2)];
 }
 input[type="range"].slider::-moz-range-thumb {
-  @apply h-4 w-4 rounded-full border-2 border-white bg-brand shadow;
+  @apply h-3.5 w-3.5 rounded-full border-2 border-white bg-accent;
 }
 
 @keyframes shimmer {
@@ -36,4 +52,10 @@ input[type="range"].slider::-moz-range-thumb {
   background: linear-gradient(90deg, #e2e8f0 0px, #f1f5f9 160px, #e2e8f0 320px);
   background-size: 800px 100%;
   animation: shimmer 1.4s infinite linear;
+}
+
+/* Thin, quiet scrollbars inside panels. */
+.panel-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
 }
