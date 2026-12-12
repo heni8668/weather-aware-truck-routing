@@ -238,8 +238,16 @@ frontend/src/
   repeat trips over the same corridor are served from cache.
 - **No accounts.** There is no login; anyone with a trip link can open it, and the recent-trips list
   is shared by everyone using the deployment.
-- **Free hosting.** The free API instance sleeps when idle, so the first request after a while can
-  take about 30–60 s.
+- **Free hosting (Render).**
+  - The free API instance **spins down after 15 minutes without traffic**. The first request
+    after that wakes it up and can take **about 30–60 s**; after that it responds normally. To
+    avoid the wait, open `<API URL>/api/health/` a minute before using the app.
+  - The free PostgreSQL database **expires 30 days after it was created**, so saved trips and the
+    hosted app's history last for the review period, not indefinitely.
+  - Free instances share outgoing IP addresses with other Render apps. Open-Meteo's free quota
+    is counted **per IP address**, so on a busy day the shared address can hit Open-Meteo's daily
+    limit, and planning shows "The weather service is busy". Running locally, or on a host with
+    its own IP, avoids this.
 
 ## Deployment
 
