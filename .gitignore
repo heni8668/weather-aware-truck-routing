@@ -31,3 +31,6 @@ Thumbs.db
 
 # --- Agent scratch (plan progress ledger) ---
 .superpowers/
+
+# Local design notes and plans (not part of the submission)
+docs/

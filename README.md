@@ -10,8 +10,8 @@ using the brief's thresholds and load rules, and recommends a route. Routes, che
 
 | Stack | |
 |---|---|
-| Backend | Django 6 · Django REST Framework · PostgreSQL · pytest (125 tests) |
-| Frontend | React 19 · TypeScript · Vite · Tailwind CSS · TanStack Query · deck.gl on Google Maps · Vitest |
+| Backend | Django 6 · Django REST Framework · PostgreSQL · pytest (130 tests) |
+| Frontend | React 19 · TypeScript · Vite · Tailwind CSS · TanStack Query · deck.gl on Google Maps · Vitest (27 tests) |
 | Services | Google Routes API (routing), Google Places API (address search), Open-Meteo (weather) |
 
 ---
@@ -32,10 +32,11 @@ using the brief's thresholds and load rules, and recommends a route. Routes, che
               ◀── points + 49 frames (computed once, stored)
 ```
 
-1. **Routes.** Google's Routes API returns up to 3 routes, but sometimes only 1. When it returns
-   fewer than 3, the app asks again with route modifiers (avoid highways, tolls, ferries) and keeps
-   only routes that differ meaningfully: two routes count as duplicates when 85% of each lies within
-   1 km of the other.
+1. **Routes.** Google's Routes API returns up to 3 routes, but on long trips often only 1. When it
+   returns fewer than 3, the app asks again, in parallel, with route modifiers (avoid highways, tolls,
+   ferries) and with two **detours** that pass through a point either side of the straight line at
+   mid-trip. It keeps only routes that differ meaningfully: two routes count as duplicates when 85% of
+   each lies within 1 km of the other. If fewer than 3 distinct roads exist, the UI says so.
 2. **Checkpoints and ETAs.** Checkpoints sit at mile 0, every N miles and at the destination. All
    three spacings (10, 25 and 50 mi) are computed in one request, so the toggle in the UI switches
    instantly. A checkpoint's ETA is interpolated from Google's **per-step** durations, so slow city
@@ -51,6 +52,32 @@ using the brief's thresholds and load rules, and recommends a route. Routes, che
 6. **Heatmap.** The corridor around all routes is a grid of up to 150 points, scored for every hour
    from departure to +48 h. All 49 frames come in **one** response, so moving the slider only swaps
    the weights a GPU heatmap layer reads and never waits on the network.
+
+## Using the app
+
+The interface is laid out as an operations console: trip input on the left, the map in the centre,
+results on the right.
+
+- **Trip form.** Origin and destination use Google address search; departure is limited to the
+  next 7 days; load is 1–150,000 lb. A sample-trip menu fills in tested routes (Salt Lake City →
+  Cheyenne crosses I-80 in Wyoming, which is known for wind closures).
+- **Recommendation.** The recommended route and the deciding factor, in plain English. If every route
+  crosses No Travel weather, a red warning appears and the pick is labelled "Least exposure", never
+  "Recommended".
+- **Route comparison table.** Distance, drive time, miles at No Travel / Severe / High risk, average
+  risk, worst level, and a risk bar along each route. Click a row to select that route.
+- **Checkpoint table.** For the selected route: mile, ETA, wind and gust, rain, snow, temperature
+  and risk at every checkpoint, with what drives any elevated risk. Hovering a row rings that
+  checkpoint on the map.
+- **Checkpoint spacing.** Switch between 10, 25 and 50 mi; results update instantly.
+- **Map.** The selected route is coloured by risk and the others are grey; hover a checkpoint for its
+  details.
+- **Forecast timeline.** Drag or play 0–48 h to see corridor risk change hour by hour; toggle the
+  heatmap.
+- **Saved trips.** Every plan gets a shareable link (`/trips/<id>`) and appears under Recent trips.
+- **API status.** The top bar shows whether the backend is reachable.
+- **Responsive.** Three columns from 1200 px. On phones and tablets the page stacks, leading with the
+  map and results once a trip is open.
 
 ## Risk rules
 
@@ -83,7 +110,7 @@ The brief leaves a few points open. These are my decisions:
 | Wind: sustained or gusts? | Sustained wind (`wind_speed_10m`); gusts are shown in tooltips | The thresholds read as sustained-wind limits |
 | "Every 10 / 25 / 50 miles" | A user-selectable spacing; all three are computed | Instant switching, and the recommendation is shown per spacing |
 | Heatmap hours | Counted from the **departure** hour | The driver cares about conditions from when they leave |
-| Every route has No Travel stretches | The least bad route is still ranked first, under a red "No safe route" warning | The driver still needs a comparison; the slider shows when it improves |
+| Every route has No Travel stretches | The least bad route is still ranked first, labelled "Least exposure" under a red "No safe route" warning | The driver still needs a comparison; the timeline shows when it improves |
 
 ## Running locally
 
@@ -96,11 +123,11 @@ docker compose up -d db
 # 2. API
 cd backend
 python -m venv .venv
-.venv/Scripts/activate            # Windows  (macOS/Linux: source .venv/bin/activate)
+.venv\Scripts\Activate.ps1        # Windows PowerShell  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
 cp .env.example .env              # set DJANGO_DEBUG=true and GOOGLE_MAPS_API_KEY
 python manage.py migrate
-python manage.py runserver        # http://localhost:8000/api/health/
+python manage.py runserver 8000   # http://localhost:8000/api/health/ (the frontend expects port 8000)
 
 # 3. Web app
 cd ../frontend
@@ -148,9 +175,11 @@ Errors return `{"detail": "<readable message>"}`:
 ## Tests
 
 ```bash
-cd backend && pytest          # 125 tests: every band edge, load rule, ranking tie-break,
-                              # ETA interpolation, route de-duplication, API errors, heatmap
-cd frontend && npm test       # formatting, polyline decoding, risk colours, route splitting
+cd backend && pytest          # 130 tests: every band edge, load rule, ranking tie-break,
+                              # ETA interpolation, route top-up and de-duplication, weather
+                              # retries, API errors, heatmap
+cd frontend && npm test       # 27 tests: formatting, polyline decoding, risk colours,
+                              # route splitting, route table helpers
 ```
 
 All upstream services are faked in tests, so the suite runs offline.
@@ -168,18 +197,18 @@ backend/
       geo.py              polyline decoding, distances, checkpoints, corridor grid
       risk.py             thresholds + load rules (pure functions)
       recommend.py        route summaries, ranking, explanation
-      google_routes.py    Routes API client, 3-route top-up, de-duplication
-      weather.py          Open-Meteo client (batched, cached, retry on 429)
+      google_routes.py    Routes API client, 3-route top-up (modifiers + detours), de-duplication
+      weather.py          Open-Meteo client (batched, cached, one retry on 429 or network error)
       planner.py          orchestration: routes → checkpoints → weather → risk → ranking
       heatmap.py          corridor grid × 49 hourly frames
     tests/
 frontend/src/
   api/client.ts           typed API client
-  components/             TripForm, PlaceInput, ResultsPanel, RouteCard, RiskStrip,
-                          MapView (deck.gl layers), ForecastSlider, Legend, …
-  lib/                    risk colours, formatting, polyline, route splitting (+ tests)
-  pages/PlannerPage.tsx   page state and layout
-docs/superpowers/         design spec and implementation plan
+  components/             TopBar, TripForm, PlaceInput, ResultsPanel, RoutesTable,
+                          CheckpointTable, MapView (deck.gl layers), ForecastSlider, …
+  lib/                    risk colours, formatting, polyline, route table helpers (+ tests)
+  hooks/                  heatmap and API health queries
+  pages/PlannerPage.tsx   page state and responsive layout
 ```
 
 ## Performance notes
@@ -202,8 +231,13 @@ docs/superpowers/         design spec and implementation plan
   surrounding ~20 km forecast cell.
 - **ETAs ignore stops.** They don't include rest breaks or hours-of-service limits.
 - **Weather rate limits.** Open-Meteo's free tier counts each location as one call (about 600/min,
-  10,000/day). Each request is capped at 350 locations (the forecast grid coarsens for very long trips, e.g. coast to coast) plus 150 for the heatmap; cached repeats are free. A rate-limited request is retried once, then the user
-  sees a "busy, try again in a minute" message.
+  10,000/day). Each request is capped at 350 locations (the forecast grid coarsens for very long
+  trips, e.g. coast to coast) plus 150 for the heatmap; cached repeats are free. A rate-limited or
+  dropped request is retried once, then the user sees a readable error.
+- **First plan can be slow.** A new trip takes a few seconds, most of it the weather download;
+  repeat trips over the same corridor are served from cache.
+- **No accounts.** There is no login; anyone with a trip link can open it, and the recent-trips list
+  is shared by everyone using the deployment.
 - **Free hosting.** The free API instance sleeps when idle, so the first request after a while can
   take about 30–60 s.
 
