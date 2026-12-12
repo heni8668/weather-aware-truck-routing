@@ -32,16 +32,17 @@ export default function PlaceInput({ label, placeholder, value, onChange, icon }
   const sessionToken = useRef<google.maps.places.AutocompleteSessionToken | null>(null);
   const requestId = useRef(0);
 
-  // Keep the text in sync when the value is set from outside (examples, saved trips, swap).
-  useEffect(() => {
+  // Keep the text in sync when the value is set from outside (examples, swap).
+  const [syncedValue, setSyncedValue] = useState(value);
+  if (value !== syncedValue) {
+    setSyncedValue(value);
     setText(value?.label ?? "");
-  }, [value]);
+  }
+
+  const searching = Boolean(places) && open && text.trim().length >= 2 && text !== value?.label;
 
   useEffect(() => {
-    if (!places || !open || text.trim().length < 2 || text === value?.label) {
-      setSuggestions([]);
-      return;
-    }
+    if (!places || !searching) return;
     const id = ++requestId.current;
     const timer = setTimeout(async () => {
       sessionToken.current ??= new places.AutocompleteSessionToken();
@@ -72,7 +73,7 @@ export default function PlaceInput({ label, placeholder, value, onChange, icon }
       }
     }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [places, text, open, value?.label]);
+  }, [places, text, searching]);
 
   async function choose(s: Suggestion) {
     setOpen(false);
@@ -90,22 +91,23 @@ export default function PlaceInput({ label, placeholder, value, onChange, icon }
   }
 
   function onKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (!suggestions.length) return;
+    if (!visible.length) return;
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      setActive((a) => (a + 1) % suggestions.length);
+      setActive((a) => (a + 1) % visible.length);
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
-      setActive((a) => (a - 1 + suggestions.length) % suggestions.length);
+      setActive((a) => (a - 1 + visible.length) % visible.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
-      choose(suggestions[active]);
+      choose(visible[Math.min(active, visible.length - 1)]);
     } else if (e.key === "Escape") {
       setOpen(false);
     }
   }
 
-  const showList = open && suggestions.length > 0;
+  const visible = searching ? suggestions : [];
+  const showList = visible.length > 0;
 
   return (
     <div className="relative">
@@ -141,7 +143,7 @@ export default function PlaceInput({ label, placeholder, value, onChange, icon }
           role="listbox"
           className="absolute z-30 mt-1 max-h-72 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
         >
-          {suggestions.map((s, i) => (
+          {visible.map((s, i) => (
             <li
               key={s.id}
               role="option"

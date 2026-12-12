@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { fromLocalInputValue, nextFullHour, toLocalInputValue } from "../lib/format";
 import type { Place, TripRequest } from "../types";
 import PlaceInput from "./PlaceInput";
@@ -6,6 +6,34 @@ import PlaceInput from "./PlaceInput";
 const MAX_LOAD_LB = 150_000;
 const MAX_DAYS_AHEAD = 7;
 const DEFAULT_LOAD_LB = 40_000;
+const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+
+type FormErrors = Partial<Record<"origin" | "destination" | "departure" | "load", string>>;
+
+interface FormValues {
+  origin: Place | null;
+  destination: Place | null;
+  departure: string;
+  load: string;
+}
+
+/** Mirrors the API's validation so most mistakes are caught before a request. */
+function validate({ origin, destination, departure, load }: FormValues, now: number): FormErrors {
+  const e: FormErrors = {};
+  if (!origin) e.origin = "Choose a starting point from the list.";
+  if (!destination) e.destination = "Choose a destination from the list.";
+  if (origin && destination && origin.lat === destination.lat && origin.lng === destination.lng)
+    e.destination = "Destination must differ from the origin.";
+  const dep = new Date(departure).getTime();
+  if (Number.isNaN(dep)) e.departure = "Enter a departure date and time.";
+  else if (dep < now - HOUR_MS) e.departure = "Departure is in the past.";
+  else if (dep > now + MAX_DAYS_AHEAD * DAY_MS) e.departure = "Forecasts cover the next 7 days only.";
+  const lb = Number(load);
+  if (!Number.isInteger(lb) || lb < 1 || lb > MAX_LOAD_LB)
+    e.load = `Enter a whole number from 1 to ${MAX_LOAD_LB.toLocaleString()} lb.`;
+  return e;
+}
 
 // Quick-start examples. I-80 across Wyoming is known for wind closures for
 // lighter, high-profile trucks — a good showcase for the load rules.
@@ -38,50 +66,31 @@ const Dot = ({ className }: { className: string }) => <span className={`block h-
 export default function TripForm({ onSubmit, loading, initial }: Props) {
   const [origin, setOrigin] = useState<Place | null>(initial?.origin ?? null);
   const [destination, setDestination] = useState<Place | null>(initial?.destination ?? null);
-  const [departure, setDeparture] = useState(() =>
-    toLocalInputValue(initial ? new Date(initial.departure_time) : nextFullHour()),
-  );
+  // A saved trip's departure may already be past: start from the next full hour then.
+  const [departure, setDeparture] = useState(() => {
+    const saved = initial ? new Date(initial.departure_time) : null;
+    return toLocalInputValue(saved && saved.getTime() > Date.now() ? saved : nextFullHour());
+  });
   const [load, setLoad] = useState(String(initial?.load_weight_lb ?? DEFAULT_LOAD_LB));
-  const [touched, setTouched] = useState(false);
-
-  // When a saved trip loads, show its inputs. A departure already in the past
-  // is moved to the next full hour so the form can be re-submitted as-is.
-  useEffect(() => {
-    if (!initial) return;
-    setOrigin(initial.origin);
-    setDestination(initial.destination);
-    const saved = new Date(initial.departure_time);
-    setDeparture(toLocalInputValue(saved.getTime() > Date.now() ? saved : nextFullHour()));
-    setLoad(String(initial.load_weight_lb));
-  }, [initial]);
-
-  const limits = useMemo(() => {
+  const [errors, setErrors] = useState<FormErrors>({});
+  const [limits] = useState(() => {
     const now = new Date();
-    const max = new Date(now.getTime() + MAX_DAYS_AHEAD * 86_400_000);
-    return { min: toLocalInputValue(now), max: toLocalInputValue(max) };
-  }, []);
+    return { min: toLocalInputValue(now), max: toLocalInputValue(new Date(now.getTime() + MAX_DAYS_AHEAD * DAY_MS)) };
+  });
 
-  const errors = useMemo(() => {
-    const e: Record<string, string> = {};
-    if (!origin) e.origin = "Choose a starting point from the list.";
-    if (!destination) e.destination = "Choose a destination from the list.";
-    if (origin && destination && origin.lat === destination.lat && origin.lng === destination.lng)
-      e.destination = "Destination must differ from the origin.";
-    const dep = new Date(departure).getTime();
-    if (Number.isNaN(dep)) e.departure = "Enter a departure date and time.";
-    else if (dep < Date.now() - 3_600_000) e.departure = "Departure is in the past.";
-    else if (dep > Date.now() + MAX_DAYS_AHEAD * 86_400_000) e.departure = "Forecasts cover the next 7 days only.";
-    const lb = Number(load);
-    if (!Number.isInteger(lb) || lb < 1 || lb > MAX_LOAD_LB) e.load = `Enter a whole number from 1 to ${MAX_LOAD_LB.toLocaleString()} lb.`;
-    return e;
-  }, [origin, destination, departure, load]);
-
-  const valid = Object.keys(errors).length === 0;
+  // Editing a field clears its message; everything is re-checked on submit.
+  const clear = (field: keyof FormErrors) =>
+    setErrors((current) => {
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    setTouched(true);
-    if (!valid || !origin || !destination) return;
+    const found = validate({ origin, destination, departure, load }, Date.now());
+    setErrors(found);
+    if (Object.keys(found).length || !origin || !destination) return;
     onSubmit({
       origin,
       destination,
@@ -90,7 +99,7 @@ export default function TripForm({ onSubmit, loading, initial }: Props) {
     });
   }
 
-  const show = (field: string) => touched && errors[field];
+  const show = (field: keyof FormErrors) => errors[field];
 
   return (
     <form onSubmit={submit} className="space-y-3" noValidate>
@@ -99,7 +108,10 @@ export default function TripForm({ onSubmit, loading, initial }: Props) {
           label="From"
           placeholder="City, address or terminal"
           value={origin}
-          onChange={setOrigin}
+          onChange={(p) => {
+            setOrigin(p);
+            clear("origin");
+          }}
           icon={<Dot className="bg-emerald-500 ring-2 ring-emerald-100" />}
         />
         {show("origin") && <p className="-mt-2 text-xs text-red-600">{errors.origin}</p>}
@@ -107,7 +119,10 @@ export default function TripForm({ onSubmit, loading, initial }: Props) {
           label="To"
           placeholder="Destination"
           value={destination}
-          onChange={setDestination}
+          onChange={(p) => {
+            setDestination(p);
+            clear("destination");
+          }}
           icon={<Dot className="bg-slate-900 ring-2 ring-slate-200" />}
         />
         {show("destination") && <p className="-mt-2 text-xs text-red-600">{errors.destination}</p>}
@@ -138,7 +153,10 @@ export default function TripForm({ onSubmit, loading, initial }: Props) {
             value={departure}
             min={limits.min}
             max={limits.max}
-            onChange={(e) => setDeparture(e.target.value)}
+            onChange={(e) => {
+              setDeparture(e.target.value);
+              clear("departure");
+            }}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
         </div>
@@ -154,7 +172,10 @@ export default function TripForm({ onSubmit, loading, initial }: Props) {
             max={MAX_LOAD_LB}
             step={1000}
             value={load}
-            onChange={(e) => setLoad(e.target.value)}
+            onChange={(e) => {
+              setLoad(e.target.value);
+              clear("load");
+            }}
             className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm shadow-sm outline-none focus:border-brand focus:ring-2 focus:ring-brand/20"
           />
         </div>
@@ -180,6 +201,7 @@ export default function TripForm({ onSubmit, loading, initial }: Props) {
             onClick={() => {
               setOrigin(ex.origin);
               setDestination(ex.destination);
+              setErrors({});
             }}
             className="rounded-full border border-slate-200 bg-white px-2 py-0.5 hover:border-brand hover:text-brand"
           >
