@@ -18,6 +18,8 @@ body {
   font-feature-settings: "cv11", "ss01";
 }
 
+/* Shared component classes; in a layer so utilities can override them. */
+@layer components {
 /* Section label: small caps-style heading used across panels. */
 .label {
   @apply text-[11px] font-semibold tracking-[0.06em] text-slate-500 uppercase;
@@ -31,6 +33,7 @@ body {
 /* Form controls share one height, border and focus treatment. */
 .control {
   @apply h-8 w-full rounded-md border border-slate-300 bg-white px-2.5 text-[13px] text-slate-900 transition outline-none placeholder:text-slate-400 hover:border-slate-400 focus:border-accent focus:ring-2 focus:ring-accent/15;
+}
 }
 
 /* Range input styling for the forecast timeline */

@@ -11,7 +11,7 @@ interface Props {
 }
 
 // Route | Dist | Time | Severe | High | Avg | Worst
-const GRID = "grid grid-cols-[minmax(0,1fr)_44px_58px_44px_40px_34px_80px] items-center gap-x-2";
+const GRID = "grid grid-cols-[minmax(0,1fr)_40px_60px_46px_38px_30px_78px] items-center gap-x-1.5";
 
 export default function RoutesTable({ rows, selectedRouteId, onSelectRoute, onHoverRoute }: Props) {
   return (
@@ -44,29 +44,21 @@ export default function RoutesTable({ rows, selectedRouteId, onSelectRoute, onHo
             }`}
           >
             <div className={GRID}>
-              <span role="cell" className="flex min-w-0 items-center gap-2">
+              <span role="cell" className="flex min-w-0 items-center gap-1.5">
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded text-[11px] font-semibold ${
                     selected ? "bg-slate-900 text-white" : "border border-slate-300 text-slate-700"
                   }`}
+                  aria-label={route.label}
                 >
                   {route.id}
                 </span>
-                <span className="min-w-0">
-                  <span className="flex items-center gap-1 font-medium text-slate-900">
-                    {route.label}
-                    {recommended && (
-                      <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-accent" fill="none" stroke="currentColor" strokeWidth="2.2" aria-label="Recommended">
-                        <path d="m3.5 8.5 3 3 6-7" />
-                      </svg>
-                    )}
-                  </span>
-                  {route.description && (
-                    <span className="block truncate text-xs text-slate-500" title={route.description}>
-                      {route.description}
-                    </span>
-                  )}
-                </span>
+                {recommended && (
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0 text-accent" fill="none" stroke="currentColor" strokeWidth="2.2" role="img" aria-label="Recommended">
+                    <title>Recommended</title>
+                    <path d="m3.5 8.5 3 3 6-7" />
+                  </svg>
+                )}
               </span>
               <span role="cell" className="num text-right text-slate-700">{Math.round(summary.distance_miles)}</span>
               <span role="cell" className="num text-right text-slate-700">{formatDurationShort(summary.duration_s)}</span>
@@ -81,7 +73,12 @@ export default function RoutesTable({ rows, selectedRouteId, onSelectRoute, onHo
                 <RiskBadge level={summary.worst_level} />
               </span>
             </div>
-            <div className="mt-1.5 pl-7">
+            {route.description && (
+              <div className="mt-0.5 truncate pl-[26px] text-xs text-slate-500" title={route.description}>
+                via {route.description}
+              </div>
+            )}
+            <div className="mt-1.5 pl-[26px]">
               <RiskStrip checkpoints={checkpoints} />
             </div>
           </button>
