@@ -64,7 +64,7 @@ function FitToTrip({ paths, tripId }: { paths: RoutePath[]; tripId: string | und
   useEffect(() => {
     if (!map || !paths.length) return;
     const b = boundsOf(paths.flatMap((p) => p.path));
-    map.fitBounds({ west: b.west, south: b.south, east: b.east, north: b.north }, { top: 60, bottom: 130, left: 40, right: 40 });
+    map.fitBounds({ west: b.west, south: b.south, east: b.east, north: b.north }, { top: 70, bottom: 40, left: 40, right: 40 });
     // Only refit when the trip changes, not on every selection.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, tripId]);
@@ -266,7 +266,7 @@ export default function MapView({
         <CheckpointTooltip x={hover.x} y={hover.y} routeLabel={hover.datum.routeLabel} checkpoint={hover.datum} />
       )}
       {trip && (
-        <div className="absolute top-3 right-3 hidden sm:block">
+        <div className="absolute top-3 left-3 hidden sm:block">
           <Legend showHeatmap={showHeatmap && Boolean(heatmap)} />
         </div>
       )}

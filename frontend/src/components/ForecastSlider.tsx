@@ -35,41 +35,38 @@ export default function ForecastSlider({
   }, [playing, hour, times, onChange]);
 
   return (
-    <div className="pointer-events-auto w-full max-w-xl rounded-xl border border-slate-200 bg-white/95 px-4 py-3 shadow-lg backdrop-blur">
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="font-semibold text-slate-800">Weather forecast</span>
-        <label className="flex cursor-pointer items-center gap-1.5 text-slate-600">
-          <input type="checkbox" checked={showHeatmap} onChange={onToggleHeatmap} className="accent-orange-500" />
-          Heatmap
-        </label>
+    <div className="flex h-14 shrink-0 items-center gap-4 border-t border-slate-200 bg-white px-4" aria-label="Forecast timeline">
+      <div className="hidden w-28 shrink-0 sm:block">
+        <div className="label">Forecast</div>
+        <div className="text-[11px] text-slate-500">Corridor risk, 0–48 h</div>
       </div>
 
       {error ? (
-        <p className="mt-2 text-xs text-red-600">{error}</p>
+        <p className="flex-1 text-xs text-red-600">{error}</p>
       ) : loading || !times ? (
-        <div className="mt-3 space-y-2" aria-live="polite">
-          <div className="skeleton h-1.5 w-full rounded-full" />
-          <p className="text-[11px] text-slate-500">Loading 48-hour corridor forecast…</p>
+        <div className="flex flex-1 items-center gap-3" aria-live="polite">
+          <div className="skeleton h-1 flex-1 rounded-full" />
+          <span className="text-xs text-slate-500">Loading 48-hour forecast…</span>
         </div>
       ) : (
-        <div className="mt-2 flex items-center gap-3">
+        <>
           <button
             type="button"
             onClick={onTogglePlay}
             aria-label={playing ? "Pause forecast animation" : "Play forecast animation"}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white hover:bg-slate-700"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-300 text-slate-700 hover:bg-slate-50"
           >
             {playing ? (
-              <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="currentColor" aria-hidden>
+              <svg viewBox="0 0 20 20" className="h-3 w-3" fill="currentColor" aria-hidden>
                 <path d="M5 4h3v12H5zM12 4h3v12h-3z" />
               </svg>
             ) : (
-              <svg viewBox="0 0 20 20" className="h-3.5 w-3.5 translate-x-px" fill="currentColor" aria-hidden>
+              <svg viewBox="0 0 20 20" className="h-3 w-3 translate-x-px" fill="currentColor" aria-hidden>
                 <path d="M6 4l10 6-10 6z" />
               </svg>
             )}
           </button>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <input
               type="range"
               className="slider"
@@ -81,18 +78,29 @@ export default function ForecastSlider({
               aria-label="Hours after departure"
               aria-valuetext={`${hour} hours after departure, ${formatDateTime(times[hour])}`}
             />
-            <div className="mt-1 flex justify-between text-[10px] text-slate-400">
+            <div className="num mt-0.5 flex justify-between text-[10px] text-slate-400">
               <span>Departure</span>
+              <span>+12 h</span>
               <span>+24 h</span>
+              <span>+36 h</span>
               <span>+48 h</span>
             </div>
           </div>
-          <div className="w-24 shrink-0 text-right">
-            <div className="text-sm font-semibold text-slate-900 tabular-nums">+{hour} h</div>
+          <div className="num w-24 shrink-0 text-right leading-4">
+            <div className="font-semibold text-slate-900">+{hour} h</div>
             <div className="text-[11px] text-slate-500">{formatDateTime(times[hour])}</div>
           </div>
-        </div>
+        </>
       )}
+
+      <label className="flex shrink-0 cursor-pointer items-center gap-2 border-l border-slate-200 pl-4 text-xs text-slate-600">
+        <span className="relative inline-flex">
+          <input type="checkbox" checked={showHeatmap} onChange={onToggleHeatmap} className="peer sr-only" />
+          <span className="h-4 w-7 rounded-full bg-slate-300 transition peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/30" />
+          <span className="absolute top-0.5 left-0.5 h-3 w-3 rounded-full bg-white shadow transition peer-checked:translate-x-3" />
+        </span>
+        Heatmap
+      </label>
     </div>
   );
 }
