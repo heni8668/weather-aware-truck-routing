@@ -6,7 +6,7 @@ forecast at checkpoints along each one for the hour the truck will actually be t
 using the brief's thresholds and load rules, and recommends a route. Routes, checkpoints, ETAs and a
 0–48 hour corridor weather heatmap are shown on a Google map.
 
-**Live app:** https://weather-aware-truck-routing-pink.vercel.app · **Walkthrough (Loom):** _add link_
+**Live app:** https://weather-aware-truck-routing-pink.vercel.app · **Walkthrough (Loom):** https://www.loom.com/share/5433a99395ef49a79fbc4a20edd9c156
 
 > The API runs on Render's free tier and sleeps after 15 minutes idle: the first request can take
 > 30–60 s while it wakes up.
