@@ -120,3 +120,16 @@ def test_weather_is_fetched_once_for_the_whole_trip_window():
     _, start, end = weather.windows[0]
     assert start <= DEPARTURE
     assert end >= DEPARTURE + timedelta(seconds=4200)
+
+
+def test_weather_window_matches_the_heatmap_window_so_cache_is_shared():
+    weather = SpyWeatherClient()
+
+    plan_trip(
+        (35.0, -100.0), (35.9, -100.0), DEPARTURE, 30_000,
+        routes_client(north_route(-100.0, 60, 3600)), weather,
+    )
+
+    _, start, end = weather.windows[0]
+    assert start == DEPARTURE
+    assert end == DEPARTURE + timedelta(hours=48)

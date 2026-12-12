@@ -27,7 +27,7 @@ def test_every_frame_has_one_value_per_point_within_budget():
     heatmap = build_heatmap([POLY_A, POLY_B], DEPARTURE, 30_000, SpyWeatherClient())
 
     n = len(heatmap["points"])
-    assert 0 < n <= 400
+    assert 0 < n <= 150
     assert len(heatmap["values"]) == 49
     assert all(len(frame) == n for frame in heatmap["values"])
 
@@ -36,7 +36,7 @@ def test_windy_cells_show_high_intensity_for_heavy_loads():
     heatmap = build_heatmap([POLY_A], DEPARTURE, 35_000, SpyWeatherClient(windy_on(-100.0, 50)))
 
     windy_columns = [i for i, (_, lng) in enumerate(heatmap["points"]) if abs(lng - (-100.0)) < 0.05]
-    calm_columns = [i for i, (_, lng) in enumerate(heatmap["points"]) if abs(lng - (-100.0)) > 0.3]
+    calm_columns = [i for i, (_, lng) in enumerate(heatmap["points"]) if abs(lng - (-100.0)) > 0.15]  # snaps to another 0.2° cell
     assert windy_columns and calm_columns
     assert all(heatmap["values"][0][i] >= 3 for i in windy_columns)
     assert all(heatmap["values"][0][i] < 1 for i in calm_columns)

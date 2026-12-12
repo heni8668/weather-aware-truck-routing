@@ -1,11 +1,14 @@
 """Open-Meteo hourly forecast client (no API key needed).
 
-Many coordinates go in one request. Coordinates are snapped to a 0.05° grid
-(~5 km, finer than the forecast models) so nearby checkpoints share data and
-cache entries.
+Many coordinates go in one request. The free tier counts every location as
+one API call (about 600/min, 5,000/h, 10,000/day), so coordinates are snapped
+to a 0.2° grid (~20 km, close to the forecast models' 2-day resolution):
+nearby checkpoints share one forecast cell and one cache entry, while each
+checkpoint still reads the hour of its own ETA.
 """
 
 import logging
+import time
 from bisect import bisect_right
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -22,9 +25,11 @@ logger = logging.getLogger(__name__)
 
 FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
 HOURLY_VARS = "temperature_2m,rain,showers,snowfall,wind_speed_10m,wind_gusts_10m,weather_code"
-GRID_DEG = 0.05
+GRID_DEG = 0.2
 CM_PER_INCH = 2.54
 MAX_PARALLEL_BATCHES = 4
+RETRY_DELAY_S = 1.5
+RATE_LIMITED = 429
 
 
 @dataclass
@@ -111,6 +116,13 @@ class WeatherClient:
     def _cache_key(cell: LatLng, window: str) -> str:
         return f"wx:{cell[0]:.2f}:{cell[1]:.2f}:{window}"
 
+    def _get(self, params: dict):
+        try:
+            return self.session.get(FORECAST_URL, params=params, timeout=self.timeout)
+        except requests.RequestException as exc:
+            logger.warning("Open-Meteo request failed: %s", exc)
+            raise UpstreamError("The weather service is unreachable. Please try again.") from exc
+
     def _fetch(self, cells: list[LatLng], start_h: datetime, end_h: datetime) -> list[HourlySeries]:
         params = {
             "latitude": ",".join(f"{lat:.2f}" for lat, _ in cells),
@@ -123,11 +135,13 @@ class WeatherClient:
             "start_hour": _hour_param(start_h),
             "end_hour": _hour_param(end_h),
         }
-        try:
-            response = self.session.get(FORECAST_URL, params=params, timeout=self.timeout)
-        except requests.RequestException as exc:
-            logger.warning("Open-Meteo request failed: %s", exc)
-            raise UpstreamError("The weather service is unreachable. Please try again.") from exc
+        response = self._get(params)
+        if response.status_code == RATE_LIMITED:
+            time.sleep(RETRY_DELAY_S)
+            response = self._get(params)
+        if response.status_code == RATE_LIMITED:
+            logger.warning("Open-Meteo rate limit: %s", response.text[:300])
+            raise UpstreamError("The weather service is busy (rate limit). Please try again in a minute.")
         if response.status_code >= 400:
             logger.error("Open-Meteo error %s: %s", response.status_code, response.text[:500])
             raise UpstreamError(f"The weather service returned an error ({response.status_code}).")

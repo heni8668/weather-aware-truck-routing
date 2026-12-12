@@ -45,7 +45,7 @@ def test_requests_imperial_units_and_hour_window():
 
 def test_many_points_are_batched():
     client, session = client_with(open_meteo_responder(), batch_size=100)
-    points = [(30.0 + i * 0.1, -100.0) for i in range(150)]
+    points = [(30.0 + i * 0.3, -100.0) for i in range(150)]
 
     series = client.hourly(points, START, END)
 
@@ -121,3 +121,36 @@ def test_conditions_outside_the_window_clamp_to_the_ends():
 
     assert before.wind_mph == 10.0
     assert after.wind_mph == 40.0
+
+
+def test_nearby_points_share_a_forecast_cell():
+    client, session = client_with(open_meteo_responder())
+
+    # ~5 miles apart: same 0.2° forecast cell → one location requested.
+    client.hourly([(35.00, -100.00), (35.07, -100.02)], START, END)
+
+    assert "," not in session.calls[0][2]["params"]["latitude"]
+
+
+def test_rate_limit_is_retried_once(monkeypatch):
+    monkeypatch.setattr("routing.services.weather.RETRY_DELAY_S", 0)
+    responses = [FakeResponse(429, {"reason": "Minutely API request limit exceeded"})]
+    ok = open_meteo_responder()
+
+    def respond(method, url, kwargs):
+        return responses.pop(0) if responses else ok(method, url, kwargs)
+
+    client, session = client_with(respond)
+
+    series = client.hourly([(35.0, -100.0)], START, END)
+
+    assert len(series) == 1
+    assert len(session.calls) == 2
+
+
+def test_persistent_rate_limit_gives_a_friendly_message(monkeypatch):
+    monkeypatch.setattr("routing.services.weather.RETRY_DELAY_S", 0)
+    client, _ = client_with(lambda *a: FakeResponse(429, {"reason": "limit"}))
+
+    with pytest.raises(UpstreamError, match="busy"):
+        client.hourly([(35.0, -100.0)], START, END)
