@@ -62,5 +62,48 @@ class FakeSession:
         return self.responder("GET", url, kwargs)
 
 
+CALM = {"wind": 5.0, "gust": 8.0, "rain": 0.0, "showers": 0.0, "snow": 0.0, "temp": 45.0, "code": 0}
+
+
+def open_meteo_responder(values=None, snow_unit="inch"):
+    """Fake Open-Meteo forecast endpoint.
+
+    `values(lat, lng, hour_index, time_str) -> dict` overrides CALM keys.
+    """
+
+    def respond(method, url, kwargs):
+        params = kwargs["params"]
+        lats = [float(v) for v in params["latitude"].split(",")]
+        lngs = [float(v) for v in params["longitude"].split(",")]
+        start = datetime.fromisoformat(params["start_hour"]).replace(tzinfo=timezone.utc)
+        end = datetime.fromisoformat(params["end_hour"]).replace(tzinfo=timezone.utc)
+        hours = int((end - start).total_seconds() // 3600) + 1
+        times = [(start + timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M") for h in range(hours)]
+
+        entries = []
+        for lat, lng in zip(lats, lngs):
+            rows = [{**CALM, **(values(lat, lng, h, t) if values else {})} for h, t in enumerate(times)]
+            entries.append(
+                {
+                    "latitude": lat,
+                    "longitude": lng,
+                    "hourly_units": {"snowfall": snow_unit},
+                    "hourly": {
+                        "time": times,
+                        "wind_speed_10m": [r["wind"] for r in rows],
+                        "wind_gusts_10m": [r["gust"] for r in rows],
+                        "rain": [r["rain"] for r in rows],
+                        "showers": [r["showers"] for r in rows],
+                        "snowfall": [r["snow"] for r in rows],
+                        "temperature_2m": [r["temp"] for r in rows],
+                        "weather_code": [r["code"] for r in rows],
+                    },
+                }
+            )
+        return FakeResponse(200, entries if len(entries) > 1 else entries[0])
+
+    return respond
+
+
 def future(hours=24):
     return (datetime.now(timezone.utc) + timedelta(hours=hours)).replace(microsecond=0)
