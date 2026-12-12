@@ -8,6 +8,7 @@ All environment-specific values come from environment variables (or a local
 import os
 from pathlib import Path
 
+import dj_database_url
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -68,15 +69,14 @@ TEMPLATES = [
 
 
 # --- Data -------------------------------------------------------------------
-# The app is stateless: no models of our own. SQLite only satisfies Django's
-# internals. External API responses are cached in memory for speed and to stay
-# within free-tier rate limits.
+# PostgreSQL stores every trip plan (shareable /trips/<id> links). External API
+# responses are cached in memory for speed and to stay within free-tier limits.
 
 DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.sqlite3",
-        "NAME": BASE_DIR / "db.sqlite3",
-    }
+    "default": dj_database_url.config(
+        default="postgres://truck:truck@localhost:5433/truck_routing",
+        conn_max_age=600,
+    )
 }
 
 CACHES = {

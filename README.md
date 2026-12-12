@@ -15,6 +15,8 @@ docs/       Design notes and specs
 
 ## Run locally
 
+**Database** (Docker): `docker compose up -d db` starts PostgreSQL on port 5433.
+
 **Backend** (Python 3.12+)
 
 ```bash

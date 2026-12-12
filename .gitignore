@@ -28,3 +28,6 @@ npm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# --- Agent scratch (plan progress ledger) ---
+.superpowers/
