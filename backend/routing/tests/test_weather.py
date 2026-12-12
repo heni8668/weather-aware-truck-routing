@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 
 import pytest
+import requests
 
 from routing.services.errors import UpstreamError
 from routing.services.weather import HourlySeries, WeatherClient, conditions_at
@@ -145,6 +146,37 @@ def test_rate_limit_is_retried_once(monkeypatch):
     series = client.hourly([(35.0, -100.0)], START, END)
 
     assert len(series) == 1
+    assert len(session.calls) == 2
+
+
+def test_network_error_is_retried_once(monkeypatch):
+    monkeypatch.setattr("routing.services.weather.RETRY_DELAY_S", 0)
+    failures = [requests.ConnectTimeout("handshake timed out")]
+    ok = open_meteo_responder()
+
+    def respond(method, url, kwargs):
+        if failures:
+            raise failures.pop(0)
+        return ok(method, url, kwargs)
+
+    client, session = client_with(respond)
+
+    series = client.hourly([(35.0, -100.0)], START, END)
+
+    assert len(series) == 1
+    assert len(session.calls) == 2
+
+
+def test_persistent_network_error_says_unreachable(monkeypatch):
+    monkeypatch.setattr("routing.services.weather.RETRY_DELAY_S", 0)
+
+    def respond(method, url, kwargs):
+        raise requests.ConnectionError("down")
+
+    client, session = client_with(respond)
+
+    with pytest.raises(UpstreamError, match="unreachable"):
+        client.hourly([(35.0, -100.0)], START, END)
     assert len(session.calls) == 2
 
 

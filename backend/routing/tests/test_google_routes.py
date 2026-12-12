@@ -85,8 +85,9 @@ def test_are_similar():
 
 def _variant_responder(by_variant):
     def respond(method, url, kwargs):
-        modifiers = kwargs["json"].get("routeModifiers", {})
-        key = next(iter(modifiers), "default")
+        body = kwargs["json"]
+        modifiers = body.get("routeModifiers", {})
+        key = "via" if body.get("intermediates") else next(iter(modifiers), "default")
         routes = by_variant.get(key, [])
         return FakeResponse(200, {"routes": routes} if routes else {})
 
@@ -110,7 +111,7 @@ def test_tops_up_to_three_distinct_routes():
     assert [r.id for r in routes] == ["A", "B", "C"]
     assert [r.label for r in routes] == ["Route A", "Route B", "Route C"]
     assert [r.duration_s for r in routes] == [36_000, 40_000, 50_000]  # sorted by time
-    assert len(session.calls) == 4
+    assert len(session.calls) == 6  # default + 3 modifiers + 2 detours, in parallel
 
 
 def test_does_not_top_up_when_google_returns_three():
@@ -141,3 +142,35 @@ def test_returns_single_route_when_no_distinct_alternative_exists():
     routes = get_three_routes(client, ORIGIN, DEST, future())
 
     assert [r.id for r in routes] == ["A"]
+
+
+def test_tops_up_with_detours_when_google_has_no_alternatives():
+    # Long trips: Google returns one route and the avoid-variants repeat it.
+    duplicate = [google_route_json(MAIN, 36_000, 1_067_000)]
+    client, session = client_with(
+        _variant_responder(
+            {
+                "default": duplicate,
+                "avoidHighways": [google_route_json(WEST, 50_000, 1_200_000, "US-84 W")],
+                "avoidTolls": duplicate,
+                "avoidFerries": duplicate,
+                "via": [google_route_json(EAST, 40_000, 1_150_000, "US-75 N")],
+            }
+        )
+    )
+
+    routes = get_three_routes(client, ORIGIN, DEST, future())
+
+    assert [r.description for r in routes] == ["I-35 N", "US-75 N", "US-84 W"]
+    detours = [c for c in session.calls if c[2]["json"].get("intermediates")]
+    assert len(detours) == 2
+    sides = []
+    for call in detours:
+        (stop,) = call[2]["json"]["intermediates"]
+        assert stop["via"] is True
+        lat = stop["location"]["latLng"]["latitude"]
+        lng = stop["location"]["latLng"]["longitude"]
+        # Which side of the origin->destination line the pass-through point is on.
+        cross = (DEST[1] - ORIGIN[1]) * (lat - ORIGIN[0]) - (DEST[0] - ORIGIN[0]) * (lng - ORIGIN[1])
+        sides.append(cross > 0)
+    assert sorted(sides) == [False, True]

@@ -130,6 +130,12 @@ class WeatherClient:
         return f"wx:{cell[0]:.2f}:{cell[1]:.2f}:{window}"
 
     def _get(self, params: dict):
+        """GET with one retry on a network error (dropped connection, slow handshake)."""
+        try:
+            return self.session.get(FORECAST_URL, params=params, timeout=self.timeout)
+        except requests.RequestException as exc:
+            logger.warning("Open-Meteo request failed, retrying once: %s", exc)
+        time.sleep(RETRY_DELAY_S)
         try:
             return self.session.get(FORECAST_URL, params=params, timeout=self.timeout)
         except requests.RequestException as exc:

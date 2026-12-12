@@ -1,8 +1,10 @@
 """Google Routes API client with a "three distinct routes" guarantee.
 
-Google returns at most three routes and sometimes only one. When it returns
-fewer than three, we ask again with route modifiers (avoid highways / tolls /
-ferries) and keep only routes that are meaningfully different.
+Google returns at most three routes and, on long trips, often only one. When it
+returns fewer than three, we ask again in parallel with route modifiers (avoid
+highways / tolls / ferries) and with "detours" that pass through a point either
+side of the straight line at mid-trip, then keep only routes that are
+meaningfully different.
 """
 
 import logging
@@ -31,6 +33,9 @@ FIELD_MASK = ",".join(
     ]
 )
 TOP_UP_MODIFIERS = [{"avoidHighways": True}, {"avoidTolls": True}, {"avoidFerries": True}]
+# How far a detour's pass-through point sits from the straight line, as a share
+# of the trip's straight-line length. 15% adds roughly 5% to the distance.
+DETOUR_OFFSET_RATIO = 0.15
 MAX_ROUTES = 3
 ROUTE_IDS = "ABC"
 
@@ -103,6 +108,7 @@ class RoutesClient:
         *,
         alternatives: bool = True,
         modifiers: dict | None = None,
+        via: LatLng | None = None,
     ) -> list[Route]:
         body: dict = {
             "origin": {"location": {"latLng": {"latitude": origin[0], "longitude": origin[1]}}},
@@ -116,6 +122,10 @@ class RoutesClient:
         }
         if modifiers:
             body["routeModifiers"] = modifiers
+        if via:
+            body["intermediates"] = [
+                {"location": {"latLng": {"latitude": via[0], "longitude": via[1]}}, "via": True}
+            ]
         # Google rejects departure times in the past; omitting it means "now".
         if departure >= datetime.now(timezone.utc) + timedelta(minutes=1):
             body["departureTime"] = _rfc3339(departure)
@@ -188,21 +198,36 @@ def _add_distinct(kept: list[Route], candidates: list[Route]) -> None:
             kept.append(candidate)
 
 
+def detour_points(origin: LatLng, destination: LatLng, ratio: float = DETOUR_OFFSET_RATIO) -> list[LatLng]:
+    """Two points either side of the straight line at its midpoint."""
+    lat0 = radians((origin[0] + destination[0]) / 2)
+    kx, ky = KM_PER_DEG_LNG_EQUATOR * cos(lat0), KM_PER_DEG_LAT
+    mid_lat, mid_lng = (origin[0] + destination[0]) / 2, (origin[1] + destination[1]) / 2
+    dx, dy = (destination[1] - origin[1]) * kx, (destination[0] - origin[0]) * ky
+    # Perpendicular to (dx, dy), scaled to `ratio` of the trip length.
+    px, py = -dy * ratio, dx * ratio
+    return [(mid_lat + sign * py / ky, mid_lng + sign * px / kx) for sign in (1, -1)]
+
+
 def get_three_routes(client: RoutesClient, origin: LatLng, destination: LatLng, departure: datetime) -> list[Route]:
     routes: list[Route] = []
     _add_distinct(routes, client.compute(origin, destination, departure, alternatives=True))
 
     if len(routes) < MAX_ROUTES:
 
-        def variant(modifiers: dict) -> list[Route]:
+        # Modifiers first (they follow real alternative roads), then detours.
+        variants = [{"modifiers": m} for m in TOP_UP_MODIFIERS]
+        variants += [{"via": p} for p in detour_points(origin, destination)]
+
+        def variant(options: dict) -> list[Route]:
             try:
-                return client.compute(origin, destination, departure, alternatives=False, modifiers=modifiers)
+                return client.compute(origin, destination, departure, alternatives=False, **options)
             except (UpstreamError, NoRouteFound) as exc:
-                logger.info("Top-up variant %s gave no route: %s", modifiers, exc)
+                logger.info("Top-up variant %s gave no route: %s", options, exc)
                 return []
 
-        with ThreadPoolExecutor(max_workers=len(TOP_UP_MODIFIERS)) as pool:
-            for candidates in pool.map(variant, TOP_UP_MODIFIERS):
+        with ThreadPoolExecutor(max_workers=len(variants)) as pool:
+            for candidates in pool.map(variant, variants):
                 _add_distinct(routes, candidates)
 
     if len(routes) < MAX_ROUTES:
