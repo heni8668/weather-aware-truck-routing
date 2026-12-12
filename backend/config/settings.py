@@ -103,7 +103,7 @@ REST_FRAMEWORK = {
 CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173")
 
 # Third-party service keys (never committed; set in .env or the host's dashboard)
-TOMTOM_API_KEY = os.getenv("TOMTOM_API_KEY", "")
+GOOGLE_MAPS_API_KEY = os.getenv("GOOGLE_MAPS_API_KEY", "")
 
 
 # --- I18N / time ------------------------------------------------------------
