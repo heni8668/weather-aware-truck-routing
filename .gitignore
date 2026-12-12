@@ -1,0 +1,30 @@
+# --- Private assessment material (do not publish) ---
+*.pdf
+
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+db.sqlite3
+staticfiles/
+
+# --- Node ---
+node_modules/
+dist/
+*.tsbuildinfo
+npm-debug.log*
+
+# --- Editors / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
