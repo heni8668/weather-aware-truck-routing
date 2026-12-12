@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDuration, formatMiles, fromLocalInputValue, toLocalInputValue } from "./format";
+import { formatDuration, formatDurationShort, formatMiles, fromLocalInputValue, toLocalInputValue } from "./format";
 
 describe("formatDuration", () => {
   it("shows hours and zero-padded minutes", () => {
@@ -27,5 +27,15 @@ describe("local datetime input helpers", () => {
   it("round-trips through the input format", () => {
     const value = "2026-12-13T08:30";
     expect(toLocalInputValue(new Date(fromLocalInputValue(value)))).toBe(value);
+  });
+});
+
+describe("formatDurationShort", () => {
+  it("uses compact hours and padded minutes for table cells", () => {
+    expect(formatDurationShort(42_000)).toBe("11h 40m");
+    expect(formatDurationShort(7_200)).toBe("2h 00m");
+  });
+  it("shows minutes only under an hour", () => {
+    expect(formatDurationShort(2_700)).toBe("45m");
   });
 });

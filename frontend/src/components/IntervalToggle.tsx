@@ -7,9 +7,9 @@ interface Props {
 
 export default function IntervalToggle({ value, onChange }: Props) {
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-xs font-medium tracking-wide text-slate-500 uppercase">Weather every</span>
-      <div role="radiogroup" aria-label="Checkpoint spacing" className="inline-flex rounded-lg bg-slate-200/70 p-0.5">
+    <div className="flex items-center gap-2">
+      <span className="text-xs text-slate-500">Checkpoint every</span>
+      <div role="radiogroup" aria-label="Checkpoint spacing" className="inline-flex rounded-md border border-slate-300 p-px">
         {INTERVALS.map((iv) => (
           <button
             key={iv}
@@ -17,8 +17,8 @@ export default function IntervalToggle({ value, onChange }: Props) {
             role="radio"
             aria-checked={iv === value}
             onClick={() => onChange(iv)}
-            className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
-              iv === value ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800"
+            className={`num h-6 rounded-[5px] px-2 text-xs font-medium transition ${
+              iv === value ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100"
             }`}
           >
             {iv} mi

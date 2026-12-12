@@ -8,6 +8,14 @@ export function formatDuration(seconds: number): string {
   return hours ? `${hours} h` : `${minutes} min`;
 }
 
+/** Compact duration for table cells, e.g. "11h 40m". */
+export function formatDurationShort(seconds: number): string {
+  const totalMinutes = Math.round(seconds / 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours ? `${hours}h ${pad(minutes)}m` : `${minutes}m`;
+}
+
 export function formatMiles(miles: number): string {
   return `${Math.round(miles).toLocaleString("en-US")} mi`;
 }

@@ -1,7 +1,8 @@
+import { routeRows } from "../lib/routesTable";
 import type { Interval, Trip } from "../types";
-import IntervalToggle from "./IntervalToggle";
-import RecommendationBanner from "./RecommendationBanner";
-import RouteCard from "./RouteCard";
+import Recommendation from "./Recommendation";
+import RoutesTable from "./RoutesTable";
+import TripHeader from "./TripHeader";
 
 interface Props {
   trip: Trip;
@@ -13,37 +14,28 @@ interface Props {
 }
 
 export default function ResultsPanel({ trip, interval, onIntervalChange, selectedRouteId, onSelectRoute, onHoverRoute }: Props) {
-  const result = trip.result.intervals[`${interval}`];
-  const { recommendation } = result;
-  const routesById = Object.fromEntries(trip.result.routes.map((r) => [r.id, r]));
+  const { recommendation } = trip.result.intervals[`${interval}`];
+  const rows = routeRows(trip, interval);
+  const recommended = rows.find((r) => r.recommended)?.route;
 
   return (
-    <section className="space-y-3" aria-label="Route options">
-      <IntervalToggle value={interval} onChange={onIntervalChange} />
-      <RecommendationBanner
-        recommendation={recommendation}
-        routeLabel={routesById[recommendation.route_id]?.label ?? recommendation.route_id}
-        routeCount={trip.result.routes.length}
-      />
-      <div className="space-y-2">
-        {recommendation.ranking.map((id, index) => (
-          <RouteCard
-            key={id}
-            route={routesById[id]}
-            summary={result.summaries[id]}
-            checkpoints={result.checkpoints[id]}
-            rank={index + 1}
-            recommended={id === recommendation.route_id}
-            selected={id === selectedRouteId}
-            onSelect={() => onSelectRoute(id)}
-            onHover={(hovering) => onHoverRoute(hovering ? id : null)}
-          />
-        ))}
-      </div>
-      <p className="text-[11px] leading-relaxed text-slate-500">
-        Ranked by fewest No Travel miles, then Severe miles, High miles, average risk (0 Low – 4 No Travel,
-        weighted by miles) and drive time. Weather is read at each checkpoint for the truck's estimated arrival.
-      </p>
-    </section>
+    <div>
+      <TripHeader trip={trip} interval={interval} onIntervalChange={onIntervalChange} />
+      <section className="space-y-3 border-b border-slate-200 p-4" aria-label="Route options">
+        <Recommendation
+          recommendation={recommendation}
+          routeLabel={recommended?.label ?? recommendation.route_id}
+          routeCount={rows.length}
+        />
+        <div>
+          <h3 className="label mb-2">Routes</h3>
+          <RoutesTable rows={rows} selectedRouteId={selectedRouteId} onSelectRoute={onSelectRoute} onHoverRoute={onHoverRoute} />
+          <p className="mt-2 text-[11px] leading-4 text-slate-500">
+            Ranked by No Travel miles, then Severe miles, High miles, average risk (0–4, weighted by miles) and drive
+            time. Weather is read at each checkpoint for the hour the truck arrives.
+          </p>
+        </div>
+      </section>
+    </div>
   );
 }

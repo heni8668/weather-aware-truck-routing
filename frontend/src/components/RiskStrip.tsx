@@ -3,10 +3,10 @@ import { RISK_META } from "../lib/risk";
 import type { Checkpoint } from "../types";
 
 /** Horizontal bar: each checkpoint's stretch, width ∝ miles, coloured by risk. */
-export default function RiskStrip({ checkpoints }: { checkpoints: Checkpoint[] }) {
+export default function RiskStrip({ checkpoints, height = "h-1" }: { checkpoints: Checkpoint[]; height?: string }) {
   const total = checkpoints.reduce((sum, c) => sum + c.stretch_miles, 0) || 1;
   return (
-    <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200" role="img" aria-label="Risk along the route">
+    <div className={`flex w-full gap-px overflow-hidden rounded-sm bg-slate-100 ${height}`} role="img" aria-label="Risk along the route">
       {checkpoints.map((c) => (
         <div
           key={c.mile}
