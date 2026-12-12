@@ -7,6 +7,7 @@ import { boundsOf, splitPathByStretches, type LngLat, type PathSegment } from ".
 import { decodePolyline } from "../lib/polyline";
 import { HEATMAP_COLOR_RANGE, RISK_META } from "../lib/risk";
 import type { Checkpoint, Heatmap, Interval, Trip } from "../types";
+import type { CheckpointHighlight } from "./CheckpointTable";
 import CheckpointTooltip from "./CheckpointTooltip";
 import DeckOverlay from "./DeckOverlay";
 import Legend from "./Legend";
@@ -34,6 +35,7 @@ interface Props {
   heatmap: Heatmap | undefined;
   hour: number;
   showHeatmap: boolean;
+  highlight: CheckpointHighlight | null;
   onSelectRoute: (id: string) => void;
   onHoverRoute: (id: string | null) => void;
 }
@@ -77,6 +79,7 @@ export default function MapView({
   heatmap,
   hour,
   showHeatmap,
+  highlight,
   onSelectRoute,
   onHoverRoute,
 }: Props) {
@@ -211,10 +214,29 @@ export default function MapView({
     return list;
   }, [trip, otherPaths, endpoints, hoveredRouteId, selectedSegments, checkpoints, onSelectRoute, onHoverRoute]);
 
-  const layers = useMemo(
-    () => (heatmapLayer ? [heatmapLayer, ...routeLayers] : routeLayers),
-    [heatmapLayer, routeLayers],
-  );
+  // The checkpoint hovered in the table, ringed on the map.
+  const highlightLayer = useMemo(() => {
+    const point = highlight && intervalResult?.checkpoints[highlight.routeId]?.find((c) => c.mile === highlight.mile);
+    if (!point) return null;
+    return new ScatterplotLayer<Checkpoint>({
+      id: "checkpoint-highlight",
+      data: [point],
+      getPosition: (d) => [d.lng, d.lat],
+      getRadius: 12,
+      radiusUnits: "pixels",
+      filled: false,
+      stroked: true,
+      getLineColor: [37, 99, 235, 255],
+      getLineWidth: 3,
+      lineWidthUnits: "pixels",
+    });
+  }, [highlight, intervalResult]);
+
+  const layers = useMemo(() => {
+    const list: Layer[] = heatmapLayer ? [heatmapLayer, ...routeLayers] : [...routeLayers];
+    if (highlightLayer) list.push(highlightLayer);
+    return list;
+  }, [heatmapLayer, routeLayers, highlightLayer]);
 
   if (!import.meta.env.VITE_GOOGLE_MAPS_API_KEY) {
     return (

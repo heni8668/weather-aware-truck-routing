@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getTrip, planTrip } from "../api/client";
+import type { CheckpointHighlight } from "../components/CheckpointTable";
 import ForecastSlider from "../components/ForecastSlider";
 import MapView from "../components/MapView";
 import RecentTrips from "../components/RecentTrips";
@@ -42,6 +43,7 @@ export default function PlannerPage() {
   const [hour, setHour] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [showHeatmap, setShowHeatmap] = useState(true);
+  const [highlight, setHighlight] = useState<CheckpointHighlight | null>(null);
 
   // A different trip: select its recommended route and rewind the slider.
   // (Switching interval keeps the user's own selection.)
@@ -67,6 +69,7 @@ export default function PlannerPage() {
   const onSelectRoute = useCallback((id: string) => setSelectedRouteId(id), []);
   const onHoverRoute = useCallback((id: string | null) => setHoveredRouteId(id), []);
   const onHourChange = useCallback((h: number) => setHour(h), []);
+  const onHighlight = useCallback((h: CheckpointHighlight | null) => setHighlight(h), []);
 
   const planning = plan.isPending;
   const loadingTrip = Boolean(tripId) && tripQuery.isPending;
@@ -96,6 +99,7 @@ export default function PlannerPage() {
               heatmap={heatmap.data}
               hour={hour}
               showHeatmap={showHeatmap}
+              highlight={highlight}
               onSelectRoute={onSelectRoute}
               onHoverRoute={onHoverRoute}
             />
@@ -150,6 +154,7 @@ export default function PlannerPage() {
               selectedRouteId={selectedRouteId}
               onSelectRoute={onSelectRoute}
               onHoverRoute={onHoverRoute}
+              onHighlight={onHighlight}
             />
           ) : (
             <EmptyState />

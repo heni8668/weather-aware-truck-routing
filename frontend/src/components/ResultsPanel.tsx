@@ -1,4 +1,5 @@
 import { routeRows } from "../lib/routesTable";
+import CheckpointTable, { type CheckpointHighlight } from "./CheckpointTable";
 import type { Interval, Trip } from "../types";
 import Recommendation from "./Recommendation";
 import RoutesTable from "./RoutesTable";
@@ -11,12 +12,22 @@ interface Props {
   selectedRouteId: string | null;
   onSelectRoute: (id: string) => void;
   onHoverRoute: (id: string | null) => void;
+  onHighlight: (highlight: CheckpointHighlight | null) => void;
 }
 
-export default function ResultsPanel({ trip, interval, onIntervalChange, selectedRouteId, onSelectRoute, onHoverRoute }: Props) {
+export default function ResultsPanel({
+  trip,
+  interval,
+  onIntervalChange,
+  selectedRouteId,
+  onSelectRoute,
+  onHoverRoute,
+  onHighlight,
+}: Props) {
   const { recommendation } = trip.result.intervals[`${interval}`];
   const rows = routeRows(trip, interval);
   const recommended = rows.find((r) => r.recommended)?.route;
+  const selected = rows.find((r) => r.route.id === selectedRouteId);
 
   return (
     <div>
@@ -36,6 +47,14 @@ export default function ResultsPanel({ trip, interval, onIntervalChange, selecte
           </p>
         </div>
       </section>
+      {selected && (
+        <CheckpointTable
+          routeId={selected.route.id}
+          routeLabel={selected.route.label}
+          checkpoints={selected.checkpoints}
+          onHighlight={onHighlight}
+        />
+      )}
     </div>
   );
 }
