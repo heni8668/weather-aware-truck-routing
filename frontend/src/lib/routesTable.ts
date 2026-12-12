@@ -35,3 +35,8 @@ export function routeRows(trip: Trip, interval: Interval): RouteRow[] {
 
 /** "Dallas, TX, USA" → "Dallas". */
 export const shortPlace = (label: string): string => label.split(",")[0].trim();
+
+/** Heading for the backend's pick: a route crossing No Travel is never "recommended". */
+export function recommendationHeading(safe: boolean): { title: string; safe: boolean } {
+  return safe ? { title: "Recommended", safe } : { title: "Least exposure", safe };
+}

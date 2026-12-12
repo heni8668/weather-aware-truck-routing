@@ -1,3 +1,4 @@
+import { recommendationHeading } from "../lib/routesTable";
 import type { Recommendation as Rec } from "../types";
 
 interface Props {
@@ -7,6 +8,7 @@ interface Props {
 }
 
 export default function Recommendation({ recommendation, routeLabel, routeCount }: Props) {
+  const heading = recommendationHeading(recommendation.safe);
   return (
     <div className="space-y-2">
       {!recommendation.safe && (
@@ -18,12 +20,18 @@ export default function Recommendation({ recommendation, routeLabel, routeCount 
           </p>
         </div>
       )}
-      <div className="rounded-md border border-slate-200 border-l-[3px] border-l-accent px-3 py-2.5">
+      <div
+        className={`rounded-md border border-l-[3px] px-3 py-2.5 ${
+          heading.safe ? "border-slate-200 border-l-accent" : "border-slate-200 border-l-slate-500"
+        }`}
+      >
         <p className="flex items-center gap-1.5 text-xs text-slate-500">
-          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-accent" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-            <path d="m3.5 8.5 3 3 6-7" />
-          </svg>
-          Recommended
+          {heading.safe && (
+            <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-accent" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="m3.5 8.5 3 3 6-7" />
+            </svg>
+          )}
+          {heading.title}
         </p>
         <p className="mt-0.5 font-semibold text-slate-900">{routeLabel}</p>
         <p className="mt-0.5 text-slate-600">{recommendation.reason}</p>

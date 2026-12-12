@@ -40,9 +40,9 @@ export default function ResultsPanel({
         />
         <div>
           <h3 className="label mb-2">Routes</h3>
-          <RoutesTable rows={rows} selectedRouteId={selectedRouteId} onSelectRoute={onSelectRoute} onHoverRoute={onHoverRoute} />
+          <RoutesTable rows={rows} safe={recommendation.safe} selectedRouteId={selectedRouteId} onSelectRoute={onSelectRoute} onHoverRoute={onHoverRoute} />
           <p className="mt-2 text-[11px] leading-4 text-slate-500">
-            Ranked by No Travel miles, then Severe miles, High miles, average risk (0–4, weighted by miles) and drive
+            Ranked by No Travel (NT) miles, then Severe miles, High miles, average risk (0–4, weighted by miles) and drive
             time. Weather is read at each checkpoint for the hour the truck arrives.
           </p>
         </div>

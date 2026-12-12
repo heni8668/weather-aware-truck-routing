@@ -35,8 +35,8 @@ export default function ForecastSlider({
   }, [playing, hour, times, onChange]);
 
   return (
-    <div className="flex h-14 shrink-0 items-center gap-4 border-t border-slate-200 bg-white px-4" aria-label="Forecast timeline">
-      <div className="hidden w-28 shrink-0 sm:block">
+    <div className="flex h-14 shrink-0 items-center gap-3 border-t border-slate-200 bg-white px-3" aria-label="Forecast timeline">
+      <div className="hidden w-28 shrink-0 2xl:block">
         <div className="label">Forecast</div>
         <div className="text-[11px] text-slate-500">Corridor risk, 0–48 h</div>
       </div>
@@ -80,20 +80,20 @@ export default function ForecastSlider({
             />
             <div className="num mt-0.5 flex justify-between text-[10px] text-slate-400">
               <span>Departure</span>
-              <span>+12 h</span>
+              <span className="hidden 2xl:inline">+12 h</span>
               <span>+24 h</span>
-              <span>+36 h</span>
+              <span className="hidden 2xl:inline">+36 h</span>
               <span>+48 h</span>
             </div>
           </div>
-          <div className="num w-24 shrink-0 text-right leading-4">
+          <div className="num w-[88px] shrink-0 text-right leading-4">
             <div className="font-semibold text-slate-900">+{hour} h</div>
             <div className="text-[11px] text-slate-500">{formatDateTime(times[hour])}</div>
           </div>
         </>
       )}
 
-      <label className="flex shrink-0 cursor-pointer items-center gap-2 border-l border-slate-200 pl-4 text-xs text-slate-600">
+      <label className="flex shrink-0 cursor-pointer items-center gap-2 border-l border-slate-200 pl-3 text-xs text-slate-600">
         <span className="relative inline-flex">
           <input type="checkbox" checked={showHeatmap} onChange={onToggleHeatmap} className="peer sr-only" />
           <span className="h-4 w-7 rounded-full bg-slate-300 transition peer-checked:bg-accent peer-focus-visible:ring-2 peer-focus-visible:ring-accent/30" />

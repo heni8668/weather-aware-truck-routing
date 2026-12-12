@@ -77,19 +77,21 @@ export default function PlannerPage() {
   return (
     <div className="flex h-full flex-col">
       <TopBar />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:grid lg:grid-cols-[320px_minmax(0,1fr)_440px] lg:overflow-hidden">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto wide:grid wide:grid-cols-[300px_minmax(0,1fr)_420px] wide:overflow-hidden">
         {/* Left: trip input and history */}
-        <aside className="panel-scroll order-1 border-slate-200 bg-white lg:overflow-y-auto lg:border-r">
-          <section className="border-b border-slate-200 p-4" aria-label="Trip">
+        <aside className="panel-scroll order-1 border-b border-slate-200 bg-white md:grid md:grid-cols-2 wide:block wide:overflow-y-auto wide:border-r wide:border-b-0">
+          <section className="border-b border-slate-200 p-4 md:border-r md:border-b-0 wide:border-r-0 wide:border-b" aria-label="Trip">
             <h2 className="label mb-3">Trip</h2>
             {/* Remount per trip so the form starts from that trip. */}
             <TripForm key={trip?.id ?? "new"} onSubmit={(req) => plan.mutate(req)} loading={planning} initial={initial} />
           </section>
-          <RecentTrips currentId={trip?.id} />
+          <div className="panel-scroll md:max-h-[440px] md:overflow-y-auto wide:max-h-none wide:overflow-visible">
+            <RecentTrips currentId={trip?.id} />
+          </div>
         </aside>
 
         {/* Centre: map with the forecast timeline docked under it */}
-        <main className="order-2 flex h-[55vh] shrink-0 flex-col border-slate-200 lg:h-auto lg:min-h-0">
+        <main className="order-2 flex h-[55vh] shrink-0 flex-col border-slate-200 wide:h-auto wide:min-h-0">
           <div className="relative min-h-0 flex-1">
             <MapView
               trip={trip}
@@ -129,7 +131,7 @@ export default function PlannerPage() {
 
         {/* Right: results */}
         <aside
-          className="panel-scroll order-3 border-slate-200 bg-white lg:overflow-y-auto lg:border-l"
+          className="panel-scroll order-3 border-slate-200 bg-white wide:overflow-y-auto wide:border-l"
           aria-label="Results"
         >
           {plan.isError && (

@@ -5,6 +5,7 @@
   --color-accent: #2563eb;
   --color-accent-dark: #1d4ed8;
   --color-ink: #0f172a;
+  --breakpoint-wide: 75rem; /* 1200px: three-column console */
 }
 
 html,

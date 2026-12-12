@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Checkpoint, RouteInfo, RouteSummary, Trip } from "../types";
-import { formatRiskMiles, routeRows, shortPlace } from "./routesTable";
+import { formatRiskMiles, recommendationHeading, routeRows, shortPlace } from "./routesTable";
 
 const route = (id: string): RouteInfo => ({
   id,
@@ -54,4 +54,13 @@ describe("routeRows", () => {
 
 describe("shortPlace", () => {
   it("keeps the text before the first comma", () => expect(shortPlace("Dallas, TX, USA")).toBe("Dallas"));
+});
+
+describe("recommendationHeading", () => {
+  it("calls the pick recommended when a safe route exists", () => {
+    expect(recommendationHeading(true)).toEqual({ title: "Recommended", safe: true });
+  });
+  it("never calls a route that crosses No Travel recommended", () => {
+    expect(recommendationHeading(false)).toEqual({ title: "Least exposure", safe: false });
+  });
 });
