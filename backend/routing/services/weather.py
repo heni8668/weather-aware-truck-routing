@@ -51,11 +51,11 @@ def _snap(point: LatLng, grid: float = GRID_DEG) -> LatLng:
     return (round(round(point[0] / grid) * grid, 2), round(round(point[1] / grid) * grid, 2))
 
 
-def _snap_within_budget(points: list[LatLng]) -> list[LatLng]:
-    """Snap to the finest grid whose distinct cells fit MAX_LOCATIONS."""
+def _snap_within_budget(points: list[LatLng], max_locations: int = MAX_LOCATIONS) -> list[LatLng]:
+    """Snap to the finest grid whose distinct cells fit max_locations."""
     for grid in GRID_STEPS_DEG:
         cells = [_snap(p, grid) for p in points]
-        if len(set(cells)) <= MAX_LOCATIONS:
+        if len(set(cells)) <= max_locations:
             return cells
     return cells
 

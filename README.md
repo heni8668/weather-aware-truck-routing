@@ -10,9 +10,9 @@ using the brief's thresholds and load rules, and recommends a route. Routes, che
 
 | Stack | |
 |---|---|
-| Backend | Django 6 · Django REST Framework · PostgreSQL · pytest (130 tests) |
+| Backend | Django 6 · Django REST Framework · PostgreSQL · pytest (140 tests) |
 | Frontend | React 19 · TypeScript · Vite · Tailwind CSS · TanStack Query · deck.gl on Google Maps · Vitest (27 tests) |
-| Services | Google Routes API (routing), Google Places API (address search), Open-Meteo (weather) |
+| Services | Google Routes API (routing), Google Places API (address search), Open-Meteo (weather), MET Norway (backup weather) |
 
 ---
 
@@ -43,7 +43,9 @@ using the brief's thresholds and load rules, and recommends a route. Routes, che
    stretches and fast highway stretches are respected, instead of applying one average speed.
 3. **Weather at the ETA.** Each checkpoint reads the Open-Meteo hourly forecast for its own ETA.
    Wind is interpolated between hours. Rain and snow use the hour ending at or after the ETA, because
-   Open-Meteo reports precipitation as the total over the preceding hour.
+   Open-Meteo reports precipitation as the total over the preceding hour. If Open-Meteo fails (for
+   example its per-IP daily quota is used up on shared hosting), the same request is answered by
+   **MET Norway** instead; see [Backup weather source](#backup-weather-source).
 4. **Risk.** Each checkpoint's risk is the worst of its wind, rain and snow levels, then raised by the
    load rules (see below).
 5. **Recommendation.** Each checkpoint represents the road from the midpoint with its previous
@@ -112,6 +114,24 @@ The brief leaves a few points open. These are my decisions:
 | Heatmap hours | Counted from the **departure** hour | The driver cares about conditions from when they leave |
 | Every route has No Travel stretches | The least bad route is still ranked first, labelled "Least exposure" under a red "No safe route" warning | The driver still needs a comparison; the timeline shows when it improves |
 
+## Backup weather source
+
+Open-Meteo is the primary source. When it fails, the backend retries the same request against the
+[MET Norway Locationforecast API](https://api.met.no/weatherapi/locationforecast/2.0/documentation):
+free, global and keyless, with limits per application (identified by the `User-Agent`) rather than per
+IP address. Its data is converted to the same hourly series, so the risk rules and ranking are
+unchanged. Differences:
+
+| | Open-Meteo | MET Norway (backup) |
+|---|---|---|
+| Time steps | Hourly | Hourly for ~2.5 days, then 6-hourly (6 h precipitation spread evenly) |
+| Snowfall | Reported directly | Estimated: precipitation at or below 32 °F counts as snow at 10:1 |
+| Gusts | Reported | Not available for the US; sustained wind is shown instead (risk uses sustained wind either way) |
+| Requests | Many locations per request | One per location, so a coarser grid (≤ 150 cells) |
+
+Set `MET_NORWAY_USER_AGENT` (e.g. `my-app/1.0 https://my-site.example`) to identify your deployment,
+as MET Norway's terms ask.
+
 ## Running locally
 
 Prerequisites: Python 3.12+, Node 20+, Docker (for PostgreSQL) and Google API keys.
@@ -175,9 +195,9 @@ Errors return `{"detail": "<readable message>"}`:
 ## Tests
 
 ```bash
-cd backend && pytest          # 130 tests: every band edge, load rule, ranking tie-break,
+cd backend && pytest          # 140 tests: every band edge, load rule, ranking tie-break,
                               # ETA interpolation, route top-up and de-duplication, weather
-                              # retries, API errors, heatmap
+                              # retries and backup source, API errors, heatmap
 cd frontend && npm test       # 27 tests: formatting, polyline decoding, risk colours,
                               # route splitting, route table helpers
 ```
@@ -199,6 +219,8 @@ backend/
       recommend.py        route summaries, ranking, explanation
       google_routes.py    Routes API client, 3-route top-up (modifiers + detours), de-duplication
       weather.py          Open-Meteo client (batched, cached, one retry on 429 or network error)
+      met_norway.py       MET Norway backup weather client
+      weather_fallback.py primary → backup weather switch
       planner.py          orchestration: routes → checkpoints → weather → risk → ranking
       heatmap.py          corridor grid × 49 hourly frames
     tests/
@@ -246,8 +268,8 @@ frontend/src/
     hosted app's history last for the review period, not indefinitely.
   - Free instances share outgoing IP addresses with other Render apps. Open-Meteo's free quota
     is counted **per IP address**, so on a busy day the shared address can hit Open-Meteo's daily
-    limit, and planning shows "The weather service is busy". Running locally, or on a host with
-    its own IP, avoids this.
+    limit. When that happens the app switches to the MET Norway backup automatically (slightly
+    coarser data, see [Backup weather source](#backup-weather-source)).
 
 ## Deployment
 
