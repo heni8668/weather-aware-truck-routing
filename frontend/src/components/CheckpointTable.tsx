@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { formatDateTime } from "../lib/format";
 import type { Checkpoint } from "../types";
 import RiskBadge from "./RiskBadge";
@@ -18,7 +19,7 @@ const muted = (value: number, text: string) => (value > 0 ? text : <span classNa
 
 export default function CheckpointTable({ routeId, routeLabel, checkpoints, onHighlight }: Props) {
   return (
-    <section className="p-4" aria-label={`Checkpoints for ${routeLabel}`}>
+    <section className="p-3 sm:p-4" aria-label={`Checkpoints for ${routeLabel}`}>
       <div className="mb-2 flex items-baseline justify-between">
         <h3 className="label">Checkpoints · {routeLabel}</h3>
         <span className="num text-xs text-slate-500">{checkpoints.length} points</span>
@@ -38,11 +39,10 @@ export default function CheckpointTable({ routeId, routeLabel, checkpoints, onHi
           </thead>
           <tbody>
             {checkpoints.map((c) => (
+              <Fragment key={c.mile}>
               <tr
-                key={c.mile}
                 onMouseEnter={() => onHighlight({ routeId, mile: c.mile })}
-                title={c.drivers.length ? c.drivers.join("\n") : undefined}
-                className="border-b border-slate-100 last:border-b-0 hover:bg-blue-50/60 [&>td]:px-2 [&>td]:py-1"
+                className={`hover:bg-blue-50/60 [&>td]:px-2 [&>td]:py-1 ${c.drivers.length ? "" : "border-b border-slate-100"}`}
               >
                 <td className="text-right font-medium text-slate-900">{Math.round(c.mile)}</td>
                 <td className="whitespace-nowrap text-slate-600">{formatDateTime(c.eta)}</td>
@@ -57,13 +57,25 @@ export default function CheckpointTable({ routeId, routeLabel, checkpoints, onHi
                   <RiskBadge level={c.level} />
                 </td>
               </tr>
+              {c.drivers.length > 0 && (
+                <tr
+                  onMouseEnter={() => onHighlight({ routeId, mile: c.mile })}
+                  className="border-b border-slate-100 hover:bg-blue-50/60"
+                >
+                  <td />
+                  <td colSpan={6} className="px-2 pb-1.5 text-[11px] leading-4 text-slate-500">
+                    {c.drivers.join(" · ")}
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>
       </div>
       <p className="mt-2 text-[11px] leading-4 text-slate-500">
         Wind in mph (sustained / gust), rain and snow in in/hr, at each checkpoint's ETA. Hover a row to find it on the
-        map; hover the risk to see what drives it.
+        map; elevated rows list what drives the risk.
       </p>
     </section>
   );

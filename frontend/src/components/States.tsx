@@ -17,7 +17,7 @@ export function PlanningProgress() {
   }, []);
 
   return (
-    <div className="space-y-4 p-4" aria-live="polite">
+    <div className="space-y-4 p-3 sm:p-4" aria-live="polite">
       <div>
         <div className="flex items-center justify-between text-xs">
           <span className="font-medium text-slate-700">{STEPS[step]}</span>
@@ -78,7 +78,7 @@ const LOAD_RULES: [string, string, 3 | 4][] = [
 
 export function EmptyState() {
   return (
-    <div className="space-y-5 p-4">
+    <div className="space-y-5 p-3 sm:p-4">
       <div>
         <h2 className="text-[15px] font-semibold text-slate-900">No trip selected</h2>
         <p className="mt-1 text-slate-600">

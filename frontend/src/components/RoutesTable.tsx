@@ -28,8 +28,8 @@ export default function RoutesTable({ rows, safe, selectedRouteId, onSelectRoute
 
   return (
     <div className="overflow-x-auto rounded-md border border-slate-200">
-      <div role="grid" aria-label="Route comparison" aria-readonly className="min-w-[372px]">
-        <div role="row" className={`${GRID} border-b border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-500`}>
+      <div role="grid" aria-label="Route comparison" aria-readonly className="min-w-[362px]">
+        <div role="row" className={`${GRID} border-b border-slate-200 bg-slate-50 px-2 py-1.5 text-[11px] sm:px-3 font-medium text-slate-500`}>
           <span role="columnheader">Route</span>
           <span role="columnheader" className="text-right" title="Distance, miles">Mi</span>
           <span role="columnheader" className="text-right">Time</span>
@@ -54,7 +54,7 @@ export default function RoutesTable({ rows, safe, selectedRouteId, onSelectRoute
               onMouseLeave={() => onHoverRoute(null)}
               onFocus={() => onHoverRoute(route.id)}
               onBlur={() => onHoverRoute(null)}
-              className={`cursor-pointer border-b border-l-[3px] border-b-slate-100 px-3 py-2 transition last:border-b-0 focus-visible:bg-slate-50 focus-visible:outline-none ${
+              className={`cursor-pointer border-b border-l-[3px] border-b-slate-100 px-2 py-2 transition sm:px-3 last:border-b-0 focus-visible:bg-slate-50 focus-visible:outline-none ${
                 selected ? "border-l-accent bg-slate-50" : "border-l-transparent hover:bg-slate-50"
               }`}
             >

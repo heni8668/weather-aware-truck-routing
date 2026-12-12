@@ -74,24 +74,36 @@ export default function PlannerPage() {
   const planning = plan.isPending;
   const loadingTrip = Boolean(tripId) && tripQuery.isPending;
 
+  // Stacked layouts: once there is something to show, lead with map and results.
+  const showResults = Boolean(trip) || planning || loadingTrip || plan.isError || tripQuery.isError;
+  const order = showResults
+    ? { map: "order-1", results: "order-2", form: "order-3", recent: "order-4" }
+    : { form: "order-1", recent: "order-2", map: "order-3", results: "order-4" };
+
   return (
     <div className="flex h-full flex-col">
       <TopBar />
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto wide:grid wide:grid-cols-[300px_minmax(0,1fr)_420px] wide:overflow-hidden">
-        {/* Left: trip input and history */}
-        <aside className="panel-scroll order-1 border-b border-slate-200 bg-white md:grid md:grid-cols-2 wide:block wide:overflow-y-auto wide:border-r wide:border-b-0">
-          <section className="border-b border-slate-200 p-4 md:border-r md:border-b-0 wide:border-r-0 wide:border-b" aria-label="Trip">
-            <h2 className="label mb-3">Trip</h2>
-            {/* Remount per trip so the form starts from that trip. */}
-            <TripForm key={trip?.id ?? "new"} onSubmit={(req) => plan.mutate(req)} loading={planning} initial={initial} />
-          </section>
-          <div className="panel-scroll md:max-h-[440px] md:overflow-y-auto wide:max-h-none wide:overflow-visible">
-            <RecentTrips currentId={trip?.id} />
-          </div>
-        </aside>
+      {/*
+        Wide screens: three columns (trip | map | results).
+        Smaller screens stack; with a trip open, the map and results come first.
+      */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:grid md:grid-cols-2 md:content-start wide:grid-cols-[300px_minmax(0,1fr)_420px] wide:grid-rows-[auto_minmax(0,1fr)] wide:content-stretch wide:overflow-hidden">
+        <section
+          className={`${order.form} border-b border-slate-200 bg-white p-3 sm:p-4 md:border-r wide:order-none wide:col-start-1 wide:row-start-1`}
+          aria-label="Trip"
+        >
+          <h2 className="label mb-3">{trip ? "Edit trip" : "Trip"}</h2>
+          {/* Remount per trip so the form starts from that trip. */}
+          <TripForm key={trip?.id ?? "new"} onSubmit={(req) => plan.mutate(req)} loading={planning} initial={initial} />
+        </section>
+        <div
+          className={`${order.recent} panel-scroll border-b border-slate-200 bg-white md:max-h-[420px] md:overflow-y-auto wide:order-none wide:col-start-1 wide:row-start-2 wide:max-h-none wide:border-r wide:border-b-0`}
+        >
+          <RecentTrips currentId={trip?.id} />
+        </div>
 
         {/* Centre: map with the forecast timeline docked under it */}
-        <main className="order-2 flex h-[55vh] shrink-0 flex-col border-slate-200 wide:h-auto wide:min-h-0">
+        <main className={`${order.map} flex h-[45vh] shrink-0 flex-col border-b border-slate-200 md:col-span-2 md:h-[50vh] wide:order-none wide:col-span-1 wide:col-start-2 wide:row-span-2 wide:row-start-1 wide:h-auto wide:min-h-0 wide:border-b-0`}>
           <div className="relative min-h-0 flex-1">
             <MapView
               trip={trip}
@@ -131,7 +143,7 @@ export default function PlannerPage() {
 
         {/* Right: results */}
         <aside
-          className="panel-scroll order-3 border-slate-200 bg-white wide:overflow-y-auto wide:border-l"
+          className={`${order.results} panel-scroll border-b border-slate-200 bg-white md:col-span-2 wide:order-none wide:col-span-1 wide:col-start-3 wide:row-span-2 wide:row-start-1 wide:overflow-y-auto wide:border-b-0 wide:border-l`}
           aria-label="Results"
         >
           {plan.isError && (

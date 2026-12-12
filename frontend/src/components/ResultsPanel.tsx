@@ -32,7 +32,7 @@ export default function ResultsPanel({
   return (
     <div>
       <TripHeader trip={trip} interval={interval} onIntervalChange={onIntervalChange} />
-      <section className="space-y-3 border-b border-slate-200 p-4" aria-label="Route options">
+      <section className="space-y-3 border-b border-slate-200 p-3 sm:p-4" aria-label="Route options">
         <Recommendation
           recommendation={recommendation}
           routeLabel={recommended?.label ?? recommendation.route_id}

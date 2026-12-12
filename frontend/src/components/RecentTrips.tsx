@@ -10,7 +10,7 @@ export default function RecentTrips({ currentId }: { currentId?: string }) {
   if (!trips.length) return null;
 
   return (
-    <section aria-label="Recent trips" className="p-4">
+    <section aria-label="Recent trips" className="p-3 sm:p-4">
       <h2 className="label mb-2">Recent trips</h2>
       <ul className="-mx-2">
         {trips.map((t) => {

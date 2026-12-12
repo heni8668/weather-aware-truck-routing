@@ -22,7 +22,7 @@ function Meta({ label, value, full }: { label: string; value: string; full?: str
 
 export default function TripHeader({ trip, interval, onIntervalChange }: Props) {
   return (
-    <section className="border-b border-slate-200 p-4" aria-label="Trip summary">
+    <section className="border-b border-slate-200 p-3 sm:p-4" aria-label="Trip summary">
       <h2 className="truncate text-[15px] font-semibold text-slate-900" title={`${trip.origin.label} → ${trip.destination.label}`}>
         {shortPlace(trip.origin.label)} <span className="font-normal text-slate-400">→</span> {shortPlace(trip.destination.label)}
       </h2>
