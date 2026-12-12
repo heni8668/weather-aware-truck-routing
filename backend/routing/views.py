@@ -1,3 +1,4 @@
+from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.decorators import api_view
 from rest_framework.request import Request
@@ -7,6 +8,7 @@ from .models import TripPlan
 from .serializers import TripListItemSerializer, TripPlanSerializer, TripRequestSerializer
 from .services import clients
 from .services.errors import NoRouteFound, UpstreamError
+from .services.heatmap import build_heatmap
 from .services.planner import plan_trip
 
 RECENT_TRIPS = 10
@@ -61,3 +63,19 @@ class TripListCreateView(generics.ListCreateAPIView):
 class TripDetailView(generics.RetrieveAPIView):
     queryset = TripPlan.objects.all()
     serializer_class = TripPlanSerializer
+
+
+@api_view(["GET"])
+def trip_heatmap(request: Request, pk) -> Response:
+    """Corridor heatmap (hours 0–48). Computed on first request, then stored."""
+    trip = get_object_or_404(TripPlan, pk=pk)
+    if trip.heatmap is None:
+        polylines = [route["polyline"] for route in trip.result.get("routes", [])]
+        try:
+            trip.heatmap = build_heatmap(
+                polylines, trip.departure_time, trip.load_weight_lb, clients.get_weather_client()
+            )
+        except UpstreamError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
+        trip.save(update_fields=["heatmap"])
+    return Response(trip.heatmap)

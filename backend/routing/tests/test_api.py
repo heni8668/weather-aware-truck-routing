@@ -128,6 +128,36 @@ def test_unreachable_destination_is_422(api, monkeypatch):
     assert response.json() == {"detail": "No drivable route found between these locations."}
 
 
+def test_heatmap_is_computed_once_then_served_from_the_database(api, monkeypatch):
+    trip_id = api.post("/api/trips/", body(), format="json").json()["id"]
+    weather = SpyWeatherClient()
+    monkeypatch.setattr(clients, "get_weather_client", lambda: weather)
+
+    first = api.get(f"/api/trips/{trip_id}/heatmap/")
+    second = api.get(f"/api/trips/{trip_id}/heatmap/")
+
+    assert first.status_code == 200
+    assert len(first.json()["times"]) == 49
+    assert second.json() == first.json()
+    assert len(weather.windows) == 1
+    assert TripPlan.objects.get(pk=trip_id).heatmap is not None
+
+
+def test_heatmap_weather_outage_is_a_readable_502(api, monkeypatch):
+    trip_id = api.post("/api/trips/", body(), format="json").json()["id"]
+
+    class Down:
+        def hourly(self, *args):
+            raise UpstreamError("The weather service is unreachable. Please try again.")
+
+    monkeypatch.setattr(clients, "get_weather_client", lambda: Down())
+
+    response = api.get(f"/api/trips/{trip_id}/heatmap/")
+
+    assert response.status_code == 502
+    assert response.json() == {"detail": "The weather service is unreachable. Please try again."}
+
+
 def test_list_returns_ten_newest_without_results(api):
     for i in range(12):
         TripPlan.objects.create(
