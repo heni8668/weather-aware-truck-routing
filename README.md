@@ -1,43 +1,215 @@
 # Weather-Aware Truck Routing
 
-A React + Django web app that helps a truck driver choose the safest route based on
-weather, load weight and travel time.
+Helps a truck driver choose the safest route based on **weather, load weight and travel time**.
+Enter an origin, destination, departure time and load weight. The app finds three routes, reads the
+forecast at checkpoints along each one for the hour the truck will actually be there, scores the risk
+using the brief's thresholds and load rules, and recommends a route. Routes, checkpoints, ETAs and a
+0–48 hour corridor weather heatmap are shown on a Google map.
 
-> Work in progress. Full documentation (architecture, risk logic, decisions) will be added here.
+**Live app:** _add link after deploy_ · **Walkthrough (Loom):** _add link_
 
-## Project structure
+| Stack | |
+|---|---|
+| Backend | Django 6 · Django REST Framework · PostgreSQL · pytest (125 tests) |
+| Frontend | React 19 · TypeScript · Vite · Tailwind CSS · TanStack Query · deck.gl on Google Maps · Vitest |
+| Services | Google Routes API (routing), Google Places API (address search), Open-Meteo (weather) |
+
+---
+
+## How it works
 
 ```
-backend/    Django + Django REST Framework API (routing, weather, risk, recommendation)
-frontend/   React + TypeScript (Vite) single-page app with map and weather heatmap
-docs/       Design notes and specs
+ Browser (React)                          Django API                             Upstream
+ ───────────────                          ──────────                             ────────
+ Trip form ── POST /api/trips/ ──────▶  planner.plan_trip ──▶ google_routes ──▶ Google Routes API
+                                            │                 (3 routes, top-up)
+                                            ├─ geo: checkpoints every 10/25/50 mi + ETA per checkpoint
+                                            ├─ weather ──────────────────────────▶ Open-Meteo (batched)
+                                            ├─ risk: thresholds + load rules
+                                            └─ recommend: summaries + ranking
+              ◀── 201 trip (saved in Postgres, shareable /trips/<id>)
+ Map + slider ── GET /api/trips/<id>/heatmap/ ─▶ heatmap: corridor grid × 49 hours ─▶ Open-Meteo
+              ◀── points + 49 frames (computed once, stored)
 ```
 
-## Run locally
+1. **Routes.** Google's Routes API returns up to 3 routes, but sometimes only 1. When it returns
+   fewer than 3, the app asks again with route modifiers (avoid highways, tolls, ferries) and keeps
+   only routes that differ meaningfully: two routes count as duplicates when 85% of each lies within
+   1 km of the other.
+2. **Checkpoints and ETAs.** Checkpoints sit at mile 0, every N miles and at the destination. All
+   three spacings (10, 25 and 50 mi) are computed in one request, so the toggle in the UI switches
+   instantly. A checkpoint's ETA is interpolated from Google's **per-step** durations, so slow city
+   stretches and fast highway stretches are respected, instead of applying one average speed.
+3. **Weather at the ETA.** Each checkpoint reads the Open-Meteo hourly forecast for its own ETA.
+   Wind is interpolated between hours. Rain and snow use the hour ending at or after the ETA, because
+   Open-Meteo reports precipitation as the total over the preceding hour.
+4. **Risk.** Each checkpoint's risk is the worst of its wind, rain and snow levels, then raised by the
+   load rules (see below).
+5. **Recommendation.** Each checkpoint represents the road from the midpoint with its previous
+   checkpoint to the midpoint with its next one, so the stretches add up exactly to the route length.
+   Miles per level and a mileage-weighted average risk feed the ranking.
+6. **Heatmap.** The corridor around all routes is a grid of up to 150 points, scored for every hour
+   from departure to +48 h. All 49 frames come in **one** response, so moving the slider only swaps
+   the weights a GPU heatmap layer reads and never waits on the network.
 
-**Database** (Docker): `docker compose up -d db` starts PostgreSQL on port 5433.
+## Risk rules
 
-**Backend** (Python 3.12+)
+Thresholds from the brief. Levels are scored Low 0 · Moderate 1 · High 2 · Severe 3 · No Travel 4.
+
+| Condition | Low | Moderate | High | Severe | No Travel |
+|---|---|---|---|---|---|
+| Wind (mph) | < 25 | 25 – < 35 | 35 – < 45 | 45 – < 55 | ≥ 55 |
+| Rain (in/hr) | < 0.10 | 0.10 – < 0.25 | 0.25 – < 0.50 | 0.50 – 1.00 | > 1.00 |
+| Snow (in/hr) | < 0.5 | 0.5 – < 1.0 | 1.0 – < 2.0 | 2.0 – 3.0 | > 3.0 |
+
+**Load rules** (they can only raise a level):
+- wind ≥ 55 mph → No Travel for any load
+- 45–54 mph and load > 30,000 lb → No Travel
+- 35–44 mph and load > 40,000 lb → Severe
+
+**Ranking** (lowest wins): No Travel miles → Severe miles → High miles → average risk → drive time.
+Values are rounded (miles to 0.1, risk to 0.01) before comparing, so floating-point noise never
+decides the winner. The UI explains the deciding factor in plain English, e.g.
+_"Route B has the fewest severe-risk miles (0 mi vs 42 mi on Route A); 18 min longer than the fastest route."_
+
+### Interpretation decisions
+
+The brief leaves a few points open. These are my decisions:
+
+| Question | Decision | Why |
+|---|---|---|
+| Band edges overlap (rain 0.25 appears in both Moderate and High) | A shared edge belongs to the **higher** band; top edges follow the brief's "> 1.00" / "> 3.0" | Safety first, and every value maps to exactly one level |
+| No Travel isn't in the ranking list | No Travel miles rank **before** Severe miles | A route with No Travel stretches must never win over one without |
+| Wind: sustained or gusts? | Sustained wind (`wind_speed_10m`); gusts are shown in tooltips | The thresholds read as sustained-wind limits |
+| "Every 10 / 25 / 50 miles" | A user-selectable spacing; all three are computed | Instant switching, and the recommendation is shown per spacing |
+| Heatmap hours | Counted from the **departure** hour | The driver cares about conditions from when they leave |
+| Every route has No Travel stretches | The least bad route is still ranked first, under a red "No safe route" warning | The driver still needs a comparison; the slider shows when it improves |
+
+## Running locally
+
+Prerequisites: Python 3.12+, Node 20+, Docker (for PostgreSQL) and Google API keys.
 
 ```bash
+# 1. Database (PostgreSQL 17 on port 5433)
+docker compose up -d db
+
+# 2. API
 cd backend
 python -m venv .venv
-.venv/Scripts/activate        # Windows  (macOS/Linux: source .venv/bin/activate)
+.venv/Scripts/activate            # Windows  (macOS/Linux: source .venv/bin/activate)
 pip install -r requirements.txt
-cp .env.example .env          # then fill in the values
-python manage.py runserver    # http://localhost:8000/api/health/
-```
+cp .env.example .env              # set DJANGO_DEBUG=true and GOOGLE_MAPS_API_KEY
+python manage.py migrate
+python manage.py runserver        # http://localhost:8000/api/health/
 
-**Frontend** (Node 20+)
-
-```bash
-cd frontend
+# 3. Web app
+cd ../frontend
 npm install
-npm run dev                   # http://localhost:5173
+cp .env.example .env.local        # set VITE_GOOGLE_MAPS_API_KEY
+npm run dev                       # http://localhost:5173
 ```
+
+### Google Cloud setup
+
+Enable the **Routes API**, **Maps JavaScript API** and **Places API (New)**, then create two keys:
+
+| Key | Used by | APIs | Restriction |
+|---|---|---|---|
+| `GOOGLE_MAPS_API_KEY` | backend `.env` | Routes API | API restriction (server-side only) |
+| `VITE_GOOGLE_MAPS_API_KEY` | frontend `.env.local` | Maps JavaScript, Places (New) | HTTP referrers: `localhost`, your hosted domain |
+
+`VITE_GOOGLE_MAP_ID` is optional. Setting it switches to a vector map (smoother zoom, cloud styling).
+
+## API
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/api/health/` | Liveness check |
+| POST | `/api/trips/` | Plan and save a trip → `201` with routes, checkpoints, summaries and a recommendation for 10/25/50 mi |
+| GET | `/api/trips/` | 10 most recent trips (no results payload) |
+| GET | `/api/trips/<id>/` | A saved trip |
+| GET | `/api/trips/<id>/heatmap/` | 49 hourly heatmap frames (computed on first request, then stored) |
+
+```json
+POST /api/trips/
+{
+  "origin":      { "label": "Dallas, TX", "lat": 32.7767, "lng": -96.797 },
+  "destination": { "label": "Denver, CO", "lat": 39.7392, "lng": -104.9903 },
+  "departure_time": "2026-12-13T08:00:00-06:00",
+  "load_weight_lb": 42000
+}
+```
+
+Errors return `{"detail": "<readable message>"}`:
+- `400`: validation (departure must be within 1 h ago to 7 days ahead and include a timezone offset; load must be 1–150,000 lb)
+- `422`: no drivable route
+- `502`: the routing or weather service failed
 
 ## Tests
 
 ```bash
-cd backend && pytest
+cd backend && pytest          # 125 tests: every band edge, load rule, ranking tie-break,
+                              # ETA interpolation, route de-duplication, API errors, heatmap
+cd frontend && npm test       # formatting, polyline decoding, risk colours, route splitting
 ```
+
+All upstream services are faked in tests, so the suite runs offline.
+
+## Project structure
+
+```
+backend/
+  config/                 settings (env-driven), urls
+  routing/
+    models.py             TripPlan (inputs, result JSON, heatmap JSON)
+    serializers.py        request validation
+    views.py              API endpoints, upstream error mapping
+    services/
+      geo.py              polyline decoding, distances, checkpoints, corridor grid
+      risk.py             thresholds + load rules (pure functions)
+      recommend.py        route summaries, ranking, explanation
+      google_routes.py    Routes API client, 3-route top-up, de-duplication
+      weather.py          Open-Meteo client (batched, cached, retry on 429)
+      planner.py          orchestration: routes → checkpoints → weather → risk → ranking
+      heatmap.py          corridor grid × 49 hourly frames
+    tests/
+frontend/src/
+  api/client.ts           typed API client
+  components/             TripForm, PlaceInput, ResultsPanel, RouteCard, RiskStrip,
+                          MapView (deck.gl layers), ForecastSlider, Legend, …
+  lib/                    risk colours, formatting, polyline, route splitting (+ tests)
+  pages/PlannerPage.tsx   page state and layout
+docs/superpowers/         design spec and implementation plan
+```
+
+## Performance notes
+
+- **One weather request window per trip.** Checkpoint weather and the heatmap use the same 48 h
+  window, so they share cache entries.
+- **Fewer weather calls.** Coordinates snap to a 0.2° forecast grid (~20 km, close to the forecast
+  model's 2-day resolution), so neighbouring checkpoints share data. Each still reads the hour of its
+  own ETA.
+- **Smooth slider.** Geometry layers are memoised. Moving the slider changes only the heatmap
+  layer's weights (`updateTriggers`); no geometry is rebuilt and no request is made.
+- **Saved results.** Plans and heatmaps are stored in Postgres, so reopening a trip link makes no
+  calls to upstream services.
+
+## Known limitations
+
+- **Car routing, not truck-legal routing.** Google's truck mode returns a single route and needs
+  extra access approval, so routes use DRIVE mode. Load weight affects risk scoring only.
+- **Forecast resolution.** Open-Meteo is a model forecast; checkpoint weather comes from the
+  surrounding ~20 km forecast cell.
+- **ETAs ignore stops.** They don't include rest breaks or hours-of-service limits.
+- **Weather rate limits.** Open-Meteo's free tier counts each location as one call (about 600/min,
+  10,000/day). A long trip uses roughly 150–400 (checkpoints plus heatmap; cached repeats are free). A rate-limited request is retried once, then the user
+  sees a "busy, try again in a minute" message.
+- **Free hosting.** The free API instance sleeps when idle, so the first request after a while can
+  take about 30–60 s.
+
+## Deployment
+
+- **API + database:** Render Blueprint (`render.yaml`). Set `GOOGLE_MAPS_API_KEY` and
+  `CORS_ALLOWED_ORIGINS` (your frontend URL) in the dashboard.
+- **Frontend:** Vercel with root directory `frontend`. Set `VITE_API_BASE_URL` (the Render URL) and
+  `VITE_GOOGLE_MAPS_API_KEY`. `vercel.json` sends every route to the single-page app.
